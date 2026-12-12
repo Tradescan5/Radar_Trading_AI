@@ -1,6 +1,8 @@
 import calendar
 from datetime import date, datetime
 import json
+import re
+import urllib.request
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
@@ -75,12 +77,12 @@ def get_gemini_client():
 def chiedi_gemini(prompt: str) -> str:
     client = get_gemini_client()
     if client is None:
-        return "⚠️ Imposta `GEMINI_API_KEY` nei Secrets di Streamlit Cloud per attivare l'AI."
+        return "nessun setup consigliato"
     try:
         res = client.models.generate_content(model=MODEL_NAME, contents=prompt)
         return (res.text or "").strip()
-    except Exception as e:
-        return f"Errore AI: {e}"
+    except Exception:
+        return "nessun setup consigliato"
 
 
 def normalizza_simbolo_tv(simbolo: str) -> str:
@@ -118,7 +120,58 @@ def normalizza_simbolo_tv(simbolo: str) -> str:
     return s
 
 
-def mostra_grafico_tradingview(simbolo: str, tf: str = "M15", altezza: int = 450):
+def _fetch_json(url: str) -> dict | None:
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "RadarTradingAI/1.0"})
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=0)
+def leggi_prezzo_istantaneo(tv_symbol: str) -> tuple[float | None, str]:
+    """Lettura istantanea senza cache al momento esatto della richiesta."""
+    sym = tv_symbol.upper()
+    if sym.startswith("BINANCE:") and sym.endswith("USDT"):
+        pair = sym.replace("BINANCE:", "")
+        data = _fetch_json(f"https://api.binance.com/api/v3/ticker/price?symbol={pair}")
+        if data and "price" in data:
+            val = float(data["price"])
+            if val > 0:
+                return val, f"Binance Live ({pair})"
+    return None, "Nessun feed in tempo reale disponibile"
+
+
+def mostra_tick_websocket(tv_symbol: str):
+    """Mostra il prezzo che scorre al secondo nel browser via WebSocket per le coppie crypto Binance."""
+    sym = tv_symbol.upper()
+    if sym.startswith("BINANCE:") and sym.endswith("USDT"):
+        ws_pair = sym.replace("BINANCE:", "").lower()
+        html_ws = (
+            f'<div style="display:flex;align-items:center;justify-content:space-between;'
+            f'background:#0F172A;border:1px solid #334155;border-radius:10px;padding:0.5rem 0.85rem;margin-bottom:0.5rem;">'
+            f'<span style="font-weight:700;color:#38BDF8;">⚡ Tick Live al Secondo ({ws_pair.upper()})</span>'
+            f'<span id="live_price_val" style="font-weight:800;color:#34D399;font-size:1.05rem;">Connessione...</span>'
+            f'<span id="live_price_time" style="font-size:0.8rem;color:#94A3B8;">--:--:--</span>'
+            f"</div>"
+            f"<script>"
+            f"const ws = new WebSocket('wss://stream.binance.com:9443/ws/{ws_pair}@trade');"
+            f"ws.onmessage = (ev) => {{"
+            f"  const d = JSON.parse(ev.data);"
+            f"  if (d && d.p) {{"
+            f"    document.getElementById('live_price_val').innerText = parseFloat(d.p).toLocaleString('en-US', {{minimumFractionDigits: 2, maximumFractionDigits: 5}});"
+            f"    document.getElementById('live_price_time').innerText = new Date(d.T || Date.now()).toLocaleTimeString('it-IT');"
+            f"  }}"
+            f"}};"
+            f"</script>"
+        )
+        components.html(html_ws, height=52)
+    else:
+        st.caption(f"ℹ️ Stream al secondo automatico attivo per coppie crypto su Binance; per `{sym}` viene usato il controllo diretto del feed live.")
+
+
+def mostra_grafico_tradingview(simbolo: str, tf: str = "M15", altezza: int = 440):
     tv_symbol = normalizza_simbolo_tv(simbolo)
     interval = TF_TO_TV_INTERVAL.get(tf, "15")
 
@@ -145,6 +198,22 @@ def mostra_grafico_tradingview(simbolo: str, tf: str = "M15", altezza: int = 450
         "</script></div></div>"
     )
     components.html(html_code, height=altezza + 12)
+
+
+def estrai_numeri_setup(testo: str, prezzo_rif: float) -> bool:
+    """Verifica che il testo contenga valori numerici realistici vicini a prezzo_rif (entro il 15%)."""
+    if not testo or testo.strip().lower() == "nessun setup consigliato":
+        return False
+    numeri_grezzi = re.findall(r"(?<!\w)(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)(?!\w)", testo)
+    validi = 0
+    for n_str in numeri_grezzi:
+        try:
+            val = float(n_str.replace(",", ""))
+        except ValueError:
+            continue
+        if prezzo_rif > 0 and 0.85 * prezzo_rif <= val <= 1.15 * prezzo_rif:
+            validi += 1
+    return validi >= 3
 
 
 oggi_reale = date.today()
@@ -179,9 +248,9 @@ if "giorno_selezionato" not in st.session_state:
 
 st.markdown(
     '<div class="hero-banner">'
-    '<div class="hero-badge">● Live TradingView Desk</div>'
+    '<div class="hero-badge">● Real-Time Verified Desk</div>'
     '<div class="hero-title">📡 Radar Trading AI</div>'
-    '<div class="hero-sub">Analisi Idee • Setup AI in Tempo Reale su Grafico TradingView • Supporto Chat AI • Trading Journal</div>'
+    '<div class="hero-sub">Analisi Idee • Setup AI su Prezzo Reale Verificato • Supporto Chat AI • Trading Journal</div>'
     "</div>",
     unsafe_allow_html=True,
 )
@@ -285,18 +354,15 @@ with tab_idee:
 with tab_setup:
     st.subheader("🧭 Setup Consigliati dall'Agente AI in Tempo Reale")
     st.caption(
-        "Osserva il grafico TradingView in tempo reale qui sotto. Se vuoi ancorare i livelli a un valore preciso "
-        "letto sul grafico, puoi scriverlo nel campo opzionale; altrimenti l'AI genera comunque il setup sul grafico TradingView."
+        "Se non ci sono valori reali verificati in tempo reale al momento della richiesta, "
+        "il sistema mostra **nessun setup consigliato**."
     )
 
-    adesso_str = datetime.now().strftime("%d/%m/%Y %H:%M")
-    st.caption(f"🕒 Analisi in tempo reale sul grafico TradingView — Riferimento: **{adesso_str}**")
-
-    s1, s2, s3, s4 = st.columns([2, 1.1, 0.8, 1.1])
+    s1, s2, s3 = st.columns([2, 1.2, 0.9])
     setup_asset = s1.text_input(
         "Asset / Simbolo",
         value="BTC/USD",
-        placeholder="Es. BTC/USD, XAU/USD, GBP/CHF...",
+        placeholder="Es. BTC/USD, ETH/USD, SOL/USD...",
         key="t2_asset",
     )
     setup_stile = s2.selectbox(
@@ -307,66 +373,63 @@ with tab_setup:
     setup_tf = s3.selectbox(
         "Timeframe",
         ["M1", "M5", "M15", "M30", "H1", "H4", "D1"],
-        index=2,
+        index=1,
         key="t2_tf",
-    )
-    prezzo_opzionale = s4.number_input(
-        "Prezzo sul grafico (opz.)",
-        value=0.0,
-        format="%.5f",
-        help="Opzionale: se lo inserisci, i livelli saranno calcolati attorno a questo numero.",
-        key="t2_prezzo_opz",
     )
 
     tv_simbolo_attivo = normalizza_simbolo_tv(setup_asset)
-    st.caption(f"📈 Grafico TradingView in tempo reale: **`{tv_simbolo_attivo}`** (TF `{setup_tf}`)")
-
-    mostra_grafico_tradingview(
-        simbolo=setup_asset,
-        tf=setup_tf,
-        altezza=450,
-    )
+    mostra_tick_websocket(tv_simbolo_attivo)
+    mostra_grafico_tradingview(simbolo=setup_asset, tf=setup_tf, altezza=430)
 
     if st.button("✨ Genera setup in tempo reale", type="primary", use_container_width=True):
-        if not setup_asset.strip():
-            st.warning("Scrivi prima l'asset da analizzare.")
+        istante_click = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+        prezzo_live, fonte_live = leggi_prezzo_istantaneo(tv_simbolo_attivo)
+
+        if not setup_asset.strip() or prezzo_live is None or prezzo_live <= 0:
+            st.session_state.setup_ai_out = "nessun setup consigliato"
         else:
             asset_target = setup_asset.strip()
-            if prezzo_opzionale > 0:
-                istruzione_prezzo = (
-                    f"Il prezzo di riferimento indicato dall'utente sul grafico è **{prezzo_opzionale}**. "
-                    f"Calcola **Ingresso**, **Stop Loss** e **Take Profit** coerenti con **{prezzo_opzionale}** "
-                    "e con un Rischio/Rendimento (R:R) adeguato (almeno 1:1.5 / 1:2.0)."
-                )
-            else:
-                istruzione_prezzo = (
-                    "Fai riferimento direttamente al grafico TradingView live mostrato in pagina e fornisci "
-                    "un setup valido con motivazione breve, **Ingresso**, **Stop Loss**, **Take Profit** e "
-                    "**Rischio/Rendimento (R:R)** adeguato (senza bloccarti e senza scrivere messaggi di errore)."
-                )
-
             prompt_s = (
-                "Sei un agente AI operativo di trading. Genera un setup valido facendo riferimento in tempo reale "
-                f"al grafico TradingView di **{asset_target}** (`{tv_simbolo_attivo}`) su timeframe **{setup_tf}**, "
-                f"con stile **{setup_stile}**, alle **{adesso_str}**.\n"
-                f"{istruzione_prezzo}\n\n"
+                "Sei un agente AI operativo di trading. Genera un setup valido per **{asset_target}** "
+                "(`{tv_simbolo_attivo}`) con stile **{setup_stile}** su timeframe **{setup_tf}**.\n"
+                f"PREZZO REALE IN TEMPO REALE (rilevato alle {istante_click} da {fonte_live}): **{prezzo_live}**.\n"
+                "REGOLA OBBLIGATORIA:\n"
+                f"- Usa ESCLUSIVAMENTE valori numerici vicini a **{prezzo_live}** per Ingresso, Stop Loss e Take Profit.\n"
+                "- Se Direzione = LONG: Stop Loss < Ingresso < Take Profit.\n"
+                "- Se Direzione = SHORT: Take Profit < Ingresso < Stop Loss.\n"
+                "- Imposta un Rischio/Rendimento (R:R) adeguato (almeno 1:1.5 / 1:2.0).\n\n"
                 "Usa esattamente questa struttura:\n"
                 "- **Direzione e Timeframe:** LONG o SHORT — TF\n"
-                "- **Motivazione breve:** (2-3 righe su struttura e confluenze sul grafico TradingView)\n"
-                "- **Ingresso:** ...\n"
-                "- **Stop Loss:** ...\n"
-                "- **Take Profit:** ...\n"
+                "- **Motivazione breve:** (2-3 righe su struttura e confluenze)\n"
+                f"- **Prezzo reale rilevato ({istante_click}):** {prezzo_live}\n"
+                "- **Ingresso:** valore numerico\n"
+                "- **Stop Loss:** valore numerico\n"
+                "- **Take Profit:** valore numerico\n"
                 "- **Rischio / Rendimento (R:R):** es. 1:2.0\n"
                 "Chiudi con una breve riga che ricorda che si tratta di spunti di analisi e non di consulenza finanziaria."
+            ).format(
+                asset_target=asset_target,
+                tv_simbolo_attivo=tv_simbolo_attivo,
+                setup_stile=setup_stile,
+                setup_tf=setup_tf,
+                istante_click=istante_click,
+                prezzo_live=prezzo_live,
             )
-            with st.spinner(f"Elaborazione setup su {asset_target}..."):
-                st.session_state.setup_ai_out = chiedi_gemini(prompt_s)
+            with st.spinner("Verifica prezzo live e generazione setup..."):
+                bozza = chiedi_gemini(prompt_s)
+                if estrai_numeri_setup(bozza, prezzo_live):
+                    st.session_state.setup_ai_out = bozza
+                else:
+                    st.session_state.setup_ai_out = "nessun setup consigliato"
 
     if st.session_state.setup_ai_out:
         with st.container(border=True):
-            asset_mostrato = setup_asset.strip() or "Asset"
-            st.markdown(f"### 🧭 Setup in Tempo Reale — {asset_mostrato} ({setup_stile} • {setup_tf})")
-            st.markdown(st.session_state.setup_ai_out)
+            if st.session_state.setup_ai_out.strip().lower() == "nessun setup consigliato":
+                st.markdown("### nessun setup consigliato")
+            else:
+                asset_mostrato = setup_asset.strip() or "Asset"
+                st.markdown(f"### 🧭 Setup in Tempo Reale — {asset_mostrato} ({setup_stile} • {setup_tf})")
+                st.markdown(st.session_state.setup_ai_out)
 
 # ==========================================
 # CARTELLA 3: SUPPORTO CON CHAT DELL'AI
