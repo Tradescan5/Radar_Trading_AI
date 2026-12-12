@@ -18,144 +18,25 @@ MODEL_NAME = "gemini-3.5-flash-lite"
 
 # --- STILE AD ALTO CONTRASTO ---
 st.markdown(
-    """
-    <style>
-    .stApp {
-        background-color: #060913;
-        background-image:
-            radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 36%),
-            radial-gradient(circle at 88% 14%, rgba(56, 189, 248, 0.14), transparent 38%),
-            radial-gradient(circle at 50% 92%, rgba(139, 92, 246, 0.12), transparent 45%);
-        background-attachment: fixed;
-        color: #F8FAFC;
-    }
-
-    .block-container {
-        padding-top: 1.3rem;
-        padding-bottom: 2.5rem;
-    }
-
-    p, li, span, label, .stMarkdown, .stCaption {
-        color: #E2E8F0;
-    }
-
-    h1, h2, h3, h4 {
-        color: #FFFFFF !important;
-    }
-
-    .hero-banner {
-        background: linear-gradient(125deg, #0F172A 0%, #162447 55%, #1E1B4B 100%);
-        border: 1px solid #38BDF8;
-        border-radius: 18px;
-        padding: 1.4rem 1.7rem;
-        margin-bottom: 1.3rem;
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
-    }
-
-    .hero-badge {
-        display: inline-block;
-        font-size: 0.75rem;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #06281E;
-        background-color: #34D399;
-        padding: 4px 12px;
-        border-radius: 999px;
-        margin-bottom: 0.6rem;
-    }
-
-    .hero-title {
-        font-size: 1.85rem;
-        font-weight: 800;
-        color: #FFFFFF;
-        margin: 0;
-        line-height: 1.2;
-    }
-
-    .hero-sub {
-        font-size: 0.96rem;
-        color: #CBD5E1;
-        margin-top: 0.4rem;
-    }
-
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 0.55rem;
-        background-color: #0F172A;
-        padding: 0.45rem;
-        border-radius: 14px;
-        border: 1px solid #334155;
-    }
-
-    .stTabs [data-baseweb="tab"] {
-        border-radius: 10px;
-        padding: 0.55rem 1.05rem;
-        font-weight: 700;
-        color: #CBD5E1 !important;
-        background-color: #1E293B;
-    }
-
-    .stTabs [aria-selected="true"] {
-        background: linear-gradient(135deg, #10B981 0%, #0284C7 100%) !important;
-        color: #FFFFFF !important;
-        border: 1px solid #7DD3FC !important;
-    }
-
-    div[data-baseweb="input"] > div,
-    div[data-baseweb="select"] > div,
-    textarea {
-        background-color: #111827 !important;
-        color: #FFFFFF !important;
-        border: 1px solid #475569 !important;
-        border-radius: 10px !important;
-    }
-
-    div[data-baseweb="input"] > div:focus-within,
-    div[data-baseweb="select"] > div:focus-within,
-    textarea:focus {
-        border-color: #38BDF8 !important;
-        box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25) !important;
-    }
-
-    .stButton > button[kind="primary"],
-    .stFormSubmitButton > button[kind="primary"] {
-        background: linear-gradient(135deg, #10B981 0%, #0EA5E9 100%);
-        color: #FFFFFF !important;
-        border: 1px solid #BAE6FD;
-        font-weight: 800;
-        border-radius: 11px;
-    }
-
-    .stButton > button[kind="primary"]:hover,
-    .stFormSubmitButton > button[kind="primary"]:hover {
-        filter: brightness(1.08);
-    }
-
-    .cal-day-box {
-        background-color: #111827;
-        border: 1px solid #334155;
-        border-radius: 12px;
-        padding: 0.5rem 0.6rem;
-        min-height: 66px;
-        margin-bottom: 0.25rem;
-    }
-
-    .cal-day-today {
-        border: 2px solid #38BDF8;
-        background-color: #0C2D48;
-    }
-
-    .cal-day-has-entry {
-        background-color: #062E22;
-        border: 1.5px solid #34D399;
-    }
-
-    .cal-day-selected {
-        border: 2px solid #FBBF24;
-        background-color: #2E2106;
-    }
-    </style>
-    """,
+    "<style>"
+    ".stApp { background-color: #060913; color: #F8FAFC; }"
+    ".block-container { padding-top: 1.3rem; padding-bottom: 2.5rem; }"
+    "h1, h2, h3, h4 { color: #FFFFFF !important; }"
+    "p, li, span, label, .stMarkdown, .stCaption { color: #E2E8F0; }"
+    ".hero-banner { background: linear-gradient(125deg, #0F172A 0%, #162447 55%, #1E1B4B 100%); border: 1px solid #38BDF8; border-radius: 18px; padding: 1.35rem 1.65rem; margin-bottom: 1.25rem; }"
+    ".hero-badge { display: inline-block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #06281E; background-color: #34D399; padding: 4px 12px; border-radius: 999px; margin-bottom: 0.55rem; }"
+    ".hero-title { font-size: 1.85rem; font-weight: 800; color: #FFFFFF; margin: 0; line-height: 1.2; }"
+    ".hero-sub { font-size: 0.95rem; color: #CBD5E1; margin-top: 0.35rem; }"
+    ".stTabs [data-baseweb='tab-list'] { gap: 0.5rem; background-color: #0F172A; padding: 0.45rem; border-radius: 14px; border: 1px solid #334155; }"
+    ".stTabs [data-baseweb='tab'] { border-radius: 10px; padding: 0.55rem 1rem; font-weight: 700; color: #CBD5E1 !important; background-color: #1E293B; }"
+    ".stTabs [aria-selected='true'] { background: linear-gradient(135deg, #10B981 0%, #0284C7 100%) !important; color: #FFFFFF !important; border: 1px solid #BAE6FD !important; }"
+    "div[data-baseweb='input'] > div, div[data-baseweb='select'] > div, textarea { background-color: #111827 !important; color: #FFFFFF !important; border: 1px solid #475569 !important; border-radius: 10px !important; }"
+    ".stButton > button[kind='primary'], .stFormSubmitButton > button[kind='primary'] { background: linear-gradient(135deg, #10B981 0%, #0EA5E9 100%); color: #FFFFFF !important; border: 1px solid #BAE6FD; font-weight: 800; border-radius: 11px; }"
+    ".cal-day-box { background-color: #111827; border: 1px solid #334155; border-radius: 12px; padding: 0.5rem 0.6rem; min-height: 64px; margin-bottom: 0.25rem; }"
+    ".cal-day-today { border: 2px solid #38BDF8; background-color: #0C2D48; }"
+    ".cal-day-has-entry { background-color: #062E22; border: 1.5px solid #34D399; }"
+    ".cal-day-selected { border: 2px solid #FBBF24; background-color: #2E2106; }"
+    "</style>",
     unsafe_allow_html=True,
 )
 
@@ -240,7 +121,6 @@ def normalizza_simbolo_tv(simbolo: str) -> str:
 
 @st.cache_data(ttl=25)
 def recupera_prezzo_spot(tv_symbol: str) -> float | None:
-    """Prova a leggere un prezzo spot di riferimento per coppie crypto principali (es. BINANCE:BTCUSDT)."""
     sym = tv_symbol.upper()
     if sym.startswith("BINANCE:") and sym.endswith("USDT"):
         pair = sym.replace("BINANCE:", "")
@@ -274,16 +154,14 @@ def mostra_grafico_tradingview(simbolo: str, tf: str = "M15", altezza: int = 450
     }
     cfg_json = json.dumps(widget_cfg)
 
-    html_code = f"""
-    <div style="height:{altezza}px;width:100%;border-radius:14px;overflow:hidden;border:1px solid #334155;background:#0F172A;">
-      <div class="tradingview-widget-container" style="height:100%;width:100%;">
-        <div class="tradingview-widget-container__widget" style="height:100%;width:100%;"></div>
-        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
-        {cfg_json}
-        </script>
-      </div>
-    </div>
-    """
+    html_code = (
+        f'<div style="height:{altezza}px;width:100%;border-radius:14px;overflow:hidden;border:1px solid #334155;background:#0F172A;">'
+        '<div class="tradingview-widget-container" style="height:100%;width:100%;">'
+        '<div class="tradingview-widget-container__widget" style="height:100%;width:100%;"></div>'
+        '<script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>'
+        f"{cfg_json}"
+        "</script></div></div>"
+    )
     components.html(html_code, height=altezza + 12)
 
 
@@ -317,19 +195,15 @@ if "cal_mese" not in st.session_state:
 if "giorno_selezionato" not in st.session_state:
     st.session_state.giorno_selezionato = oggi_reale.isoformat()
 
-# --- HEADER ---
 st.markdown(
-    """
-    <div class="hero-banner">
-        <div class="hero-badge">● Live Market Desk</div>
-        <div class="hero-title">📡 Radar Trading AI</div>
-        <div class="hero-sub">Analisi Idee • Setup AI Agganciati al Prezzo Reale • Supporto Chat AI • Trading Journal</div>
-    </div>
-    """,
+    '<div class="hero-banner">'
+    '<div class="hero-badge">● Live Market Desk</div>'
+    '<div class="hero-title">📡 Radar Trading AI</div>'
+    '<div class="hero-sub">Analisi Idee • Setup AI Agganciati al Prezzo Reale • Supporto Chat AI • Trading Journal</div>'
+    "</div>",
     unsafe_allow_html=True,
 )
 
-# --- SIDEBAR ---
 with st.sidebar:
     st.header("🎛️ Gestione Journal")
     uploaded_j = st.file_uploader("📂 Importa Journal (.csv)", type=["csv"])
@@ -355,7 +229,6 @@ with st.sidebar:
         st.session_state.chat_msgs = [st.session_state.chat_msgs[0]]
         st.rerun()
 
-# --- 4 CARTELLE PRINCIPALI ---
 tab_idee, tab_setup, tab_chat, tab_journal = st.tabs(
     [
         "💡 Analisi Idee",
@@ -589,10 +462,7 @@ with tab_journal:
         st.rerun()
 
     nome_mese = MESI_IT.get(st.session_state.cal_mese, "")
-    nav2.markdown(
-        f"<h4 style='text-align:center;margin:0.2rem 0;color:#38BDF8;'>📅 {nome_mese} {st.session_state.cal_anno}</h4>",
-        unsafe_allow_html=True,
-    )
+    nav2.markdown(f"<h4 style='text-align:center;margin:0.2rem 0;color:#38BDF8;'>📅 {nome_mese} {st.session_state.cal_anno}</h4>", unsafe_allow_html=True)
 
     if nav3.button("Mese succ. ▶", use_container_width=True):
         if st.session_state.cal_mese == 12:
@@ -616,10 +486,7 @@ with tab_journal:
     giorni_sett = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"]
     cols_hdr = st.columns(7)
     for idx_g, g_nome in enumerate(giorni_sett):
-        cols_hdr[idx_g].markdown(
-            f"<div style='text-align:center;font-weight:800;color:#7DD3FC;padding:0.25rem 0;'>{g_nome}</div>",
-            unsafe_allow_html=True,
-        )
+        cols_hdr[idx_g].markdown(f"<div style='text-align:center;font-weight:800;color:#7DD3FC;'>{g_nome}</div>", unsafe_allow_html=True)
 
     cal_matrix = calendar.monthcalendar(st.session_state.cal_anno, st.session_state.cal_mese)
     for settimana in cal_matrix:
@@ -643,17 +510,13 @@ with tab_journal:
                     if is_selected:
                         classi_box.append("cal-day-selected")
 
-                    badge_oggi = " <span style='color:#38BDF8;font-size:0.74rem;font-weight:800;'>• OGGI</span>" if is_today else ""
-                    badge_voci = (
-                        f"<div style='font-size:0.78rem;color:#34D399;font-weight:700;margin-top:0.25rem;'>📝 {n_voci} {'voce' if n_voci == 1 else 'voci'}</div>"
-                        if n_voci > 0
-                        else "<div style='font-size:0.74rem;color:#94A3B8;margin-top:0.25rem;'>—</div>"
-                    )
+                    badge_oggi = " • OGGI" if is_today else ""
+                    badge_voci = f"📝 {n_voci} {'voce' if n_voci == 1 else 'voci'}" if n_voci > 0 else "—"
 
                     st.markdown(
                         f"<div class='{' '.join(classi_box)}'>"
                         f"<div style='font-weight:800;font-size:0.95rem;color:#FFFFFF;'>{giorno_num}{badge_oggi}</div>"
-                        f"{badge_voci}"
+                        f"<div style='font-size:0.78rem;color:#34D399;margin-top:0.25rem;'>{badge_voci}</div>"
                         f"</div>",
                         unsafe_allow_html=True,
                     )
@@ -738,3 +601,5 @@ with tab_journal:
                     st.markdown(
                         f"**{row.get('Asset', '')}** • {row.get('Direzione', '')} • TF {row.get('Timeframe', '')} • "
                         f"**{row.get('Esito / Stato', '')}** — *{row.get('Data', '')} {row.get('Ora', '')}*"
+                    )
+                    st.write(str(row.get("Riflessioni & Note", "")))
