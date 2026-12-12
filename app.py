@@ -1,4 +1,4 @@
-import calendarimport calendar
+import calendar
 from datetime import date, datetime
 import pandas as pd
 import streamlit as st
@@ -13,6 +13,7 @@ st.set_page_config(
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 
+# --- PALETTE CROMATICA & STILE VISIVO AVANZATO ---
 st.markdown(
     """
     <style>
