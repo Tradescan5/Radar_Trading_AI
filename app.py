@@ -1,7 +1,6 @@
 import calendar
 from datetime import date, datetime
 import json
-import urllib.request
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
@@ -119,23 +118,6 @@ def normalizza_simbolo_tv(simbolo: str) -> str:
     return s
 
 
-@st.cache_data(ttl=25)
-def recupera_prezzo_spot(tv_symbol: str) -> float | None:
-    sym = tv_symbol.upper()
-    if sym.startswith("BINANCE:") and sym.endswith("USDT"):
-        pair = sym.replace("BINANCE:", "")
-        url = f"https://api.binance.com/api/v3/ticker/price?symbol={pair}"
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=4) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                if "price" in data:
-                    return float(data["price"])
-        except Exception:
-            return None
-    return None
-
-
 def mostra_grafico_tradingview(simbolo: str, tf: str = "M15", altezza: int = 450):
     tv_symbol = normalizza_simbolo_tv(simbolo)
     interval = TF_TO_TV_INTERVAL.get(tf, "15")
@@ -197,9 +179,9 @@ if "giorno_selezionato" not in st.session_state:
 
 st.markdown(
     '<div class="hero-banner">'
-    '<div class="hero-badge">● Live Market Desk</div>'
+    '<div class="hero-badge">● Live TradingView Desk</div>'
     '<div class="hero-title">📡 Radar Trading AI</div>'
-    '<div class="hero-sub">Analisi Idee • Setup AI Agganciati al Prezzo Reale • Supporto Chat AI • Trading Journal</div>'
+    '<div class="hero-sub">Analisi Idee • Setup AI in Tempo Reale su Grafico TradingView • Supporto Chat AI • Trading Journal</div>'
     "</div>",
     unsafe_allow_html=True,
 )
@@ -303,19 +285,18 @@ with tab_idee:
 with tab_setup:
     st.subheader("🧭 Setup Consigliati dall'Agente AI in Tempo Reale")
     st.caption(
-        "Il grafico TradingView si aggiorna sull'asset inserito. Inserisci o verifica il **Prezzo attuale a grafico** "
-        "(oppure lascialo a 0 se vuoi che provi a rilevare lo spot automatico): l'AI calcolerà Ingresso, Stop Loss e Take Profit "
-        "agganciati a quel prezzo reale con un Rischio/Rendimento adeguato."
+        "L'analisi fa riferimento in tempo reale al grafico TradingView live qui sotto per l'asset e il timeframe scelti, "
+        "fornendo un setup valido con motivazione breve, Ingresso, Stop Loss, Take Profit e Rischio/Rendimento adeguato."
     )
 
     adesso_str = datetime.now().strftime("%d/%m/%Y %H:%M")
-    st.caption(f"🕒 Analisi in tempo reale — Riferimento: **{adesso_str}**")
+    st.caption(f"🕒 Analisi in tempo reale sul grafico TradingView — Riferimento: **{adesso_str}**")
 
-    s1, s2, s3, s4 = st.columns([2, 1.1, 0.8, 1.1])
+    s1, s2, s3 = st.columns([2, 1.2, 0.9])
     setup_asset = s1.text_input(
         "Asset / Simbolo",
         value="BTC/USD",
-        placeholder="Es. BTC/USD, XAU/USD, GBP/CHF...",
+        placeholder="Es. BTC/USD, XAU/USD, GBP/CHF, EUR/USD...",
         key="t2_asset",
     )
     setup_stile = s2.selectbox(
@@ -329,31 +310,9 @@ with tab_setup:
         index=2,
         key="t2_tf",
     )
-    prezzo_grafico_input = s4.number_input(
-        "Prezzo attuale a grafico",
-        value=0.0,
-        format="%.5f",
-        help="Leggi il prezzo attuale sull'asse destro del grafico TradingView e inseriscilo qui per ancorare i livelli con precisione.",
-        key="t2_prezzo_live",
-    )
 
     tv_simbolo_attivo = normalizza_simbolo_tv(setup_asset)
-    spot_auto = recupera_prezzo_spot(tv_simbolo_attivo)
-
-    if prezzo_grafico_input > 0:
-        prezzo_riferimento = prezzo_grafico_input
-        fonte_prezzo = "Prezzo inserito dal grafico"
-    elif spot_auto is not None and spot_auto > 0:
-        prezzo_riferimento = spot_auto
-        fonte_prezzo = f"Feed spot automatico ({tv_simbolo_attivo})"
-    else:
-        prezzo_riferimento = None
-        fonte_prezzo = "Nessun prezzo numerico rilevato (inserisci il prezzo visibile sul grafico)"
-
-    st.caption(
-        f"📈 Grafico: **`{tv_simbolo_attivo}`** (TF `{setup_tf}`) • "
-        f"Riferimento prezzo: **{f'{prezzo_riferimento:,.5f}'.rstrip('0').rstrip('.') if prezzo_riferimento else 'Da inserire'}** ({fonte_prezzo})"
-    )
+    st.caption(f"📈 Riferimento grafico TradingView in tempo reale: **`{tv_simbolo_attivo}`** (TF `{setup_tf}`)")
 
     mostra_grafico_tradingview(
         simbolo=setup_asset,
@@ -364,39 +323,22 @@ with tab_setup:
     if st.button("✨ Genera setup in tempo reale", type="primary", use_container_width=True):
         if not setup_asset.strip():
             st.warning("Scrivi prima l'asset da analizzare.")
-        elif prezzo_riferimento is None or prezzo_riferimento <= 0:
-            st.warning(
-                "Inserisci nel campo **Prezzo attuale a grafico** il prezzo che leggi ora sul chart (es. `47808`), "
-                "così l'AI calcolerà Ingresso, Stop Loss e Take Profit sui valori reali del grafico."
-            )
         else:
             asset_target = setup_asset.strip()
             prompt_s = (
-                "Sei un agente AI operativo di trading. Genera un setup valido e realistico per **{asset_target}** "
-                "con stile **{setup_stile}** su timeframe **{setup_tf}** alla data/ora **{adesso_str}**.\n"
-                f"VINCOLO ASSOLUTO SUL PREZZO: Il prezzo attuale reale a grafico è **{prezzo_riferimento}**.\n"
-                "Tutti i valori numerici di **Ingresso**, **Stop Loss** e **Take Profit** DEVONO essere vicini e coerenti "
-                f"con **{prezzo_riferimento}** (vietato inventare prezzi di altri ordini di grandezza o fuori scala).\n"
-                "Verifica che:\n"
-                "- Se Direzione = LONG: Stop Loss < Ingresso < Take Profit.\n"
-                "- Se Direzione = SHORT: Take Profit < Ingresso < Stop Loss.\n"
-                "- Il rapporto Rischio/Rendimento (R:R) sia adeguato (almeno 1:1.5 o 1:2.0).\n\n"
-                "Usa esattamente questa struttura:\n"
+                "Sei un agente AI operativo di trading. Genera un setup valido facendo riferimento in tempo reale "
+                f"al grafico TradingView live di **{asset_target}** (`{tv_simbolo_attivo}`) su timeframe "
+                f"**{setup_tf}**, con stile **{setup_stile}**, alla data/ora **{adesso_str}**.\n"
+                "Fai riferimento direttamente al movimento in tempo reale sul grafico TradingView live per indicare:\n"
                 "- **Direzione e Timeframe:** LONG o SHORT — TF\n"
-                "- **Motivazione breve:** (2-3 righe su struttura, prezzo attuale e confluenze)\n"
-                f"- **Prezzo di riferimento:** {prezzo_riferimento}\n"
-                "- **Ingresso:** valore numerico vicino al prezzo di riferimento\n"
-                "- **Stop Loss:** valore numerico coerente con la direzione\n"
-                "- **Take Profit:** valore numerico coerente con R:R adeguato\n"
+                "- **Motivazione breve:** (2-3 righe facendo riferimento in tempo reale al grafico TradingView, struttura e confluenze)\n"
+                "- **Ingresso:** livello/valore coerente con il grafico TradingView live\n"
+                "- **Stop Loss:** livello/valore coerente con la direzione e la struttura sul grafico\n"
+                "- **Take Profit:** livello/valore con Rischio/Rendimento adeguato (almeno 1:1.5 / 1:2.0)\n"
                 "- **Rischio / Rendimento (R:R):** es. 1:2.0\n"
                 "Chiudi con una breve riga che ricorda che si tratta di spunti di analisi e non di consulenza finanziaria."
-            ).format(
-                asset_target=asset_target,
-                setup_stile=setup_stile,
-                setup_tf=setup_tf,
-                adesso_str=adesso_str,
             )
-            with st.spinner(f"Elaborazione setup ancorato a {prezzo_riferimento} su {asset_target}..."):
+            with st.spinner(f"Analisi in tempo reale sul grafico TradingView ({tv_simbolo_attivo})..."):
                 st.session_state.setup_ai_out = chiedi_gemini(prompt_s)
 
     if st.session_state.setup_ai_out:
