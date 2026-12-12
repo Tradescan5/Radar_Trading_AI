@@ -207,11 +207,12 @@ with tab_idee:
                 st.session_state.analisi_idea_out = chiedi_gemini(prompt)
 
     if st.session_state.analisi_idea_out:
+        idea_html = st.session_state.analisi_idea_out.replace("\n", "<br>")
         st.markdown(
             f"""
             <div class="info-card">
                 <strong>💡 Risultato Analisi — {idea_asset} ({idea_dir} • {idea_tf})</strong>
-                <div style="margin-top:0.6rem;line-height:1.55;">{st.session_state.analisi_idea_out.replace(chr(10), '<br>')}</div>
+                <div style="margin-top:0.6rem;line-height:1.55;">{idea_html}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -258,11 +259,12 @@ with tab_setup:
             st.session_state.setup_ai_out = chiedi_gemini(prompt_s)
 
     if st.session_state.setup_ai_out:
+        setup_html = st.session_state.setup_ai_out.replace("\n", "<br>")
         st.markdown(
             f"""
             <div class="info-card" style="border-left-color:#10B981;">
                 <strong>🧭 Setup Suggeriti — {setup_sess} ({setup_stile})</strong>
-                <div style="margin-top:0.6rem;line-height:1.55;">{st.session_state.setup_ai_out.replace(chr(10), '<br>')}</div>
+                <div style="margin-top:0.6rem;line-height:1.55;">{setup_html}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -317,7 +319,10 @@ with tab_journal:
         j_asset = j1.text_input("Asset", placeholder="Es. XAU/USD")
         j_dir = j2.selectbox("Direzione", ["LONG", "SHORT"])
         j_tf = j3.selectbox("Timeframe", ["M1", "M5", "M15", "M30", "H1", "H4", "D1"], index=2)
-        j_esito = j4.selectbox("Esito / Stato", ["Aperta", "Chiusa in profitto", "Chiusa in perdita", "Breakeven", "Osservazione"])
+        j_esito = j4.selectbox(
+            "Esito / Stato",
+            ["Aperta", "Chiusa in profitto", "Chiusa in perdita", "Breakeven", "Osservazione"],
+        )
 
         j_note = st.text_area(
             "Appunti e riflessioni sul journal",
@@ -352,16 +357,23 @@ with tab_journal:
     if st.session_state.journal_df.empty:
         st.info("Il tuo Trading Journal è ancora vuoto. Aggiungi la prima voce qui sopra.")
     else:
-        for idx, row in st.session_state.journal_df.iloc[::-1].iterrows():
+        for _, row in st.session_state.journal_df.iloc[::-1].iterrows():
+            data_ora = str(row.get("Data/Ora", ""))
+            asset_j = str(row.get("Asset", ""))
+            dir_j = str(row.get("Direzione", ""))
+            tf_j = str(row.get("Timeframe", ""))
+            esito_j = str(row.get("Esito / Stato", ""))
+            note_j = str(row.get("Riflessioni & Note", "")).replace("\n", "<br>")
+
             st.markdown(
                 f"""
                 <div class="journal-entry">
                     <div>
-                        <strong>{row.get('Asset', '')}</strong> • {row.get('Direzione', '')} • TF {row.get('Timeframe', '')} •
-                        <strong>{row.get('Esito / Stato', '')}</strong>
-                        <span style="float:right;color:#94A3B8;font-size:0.85rem;">{row.get('Data/Ora', '')}</span>
+                        <strong>{asset_j}</strong> • {dir_j} • TF {tf_j} •
+                        <strong>{esito_j}</strong>
+                        <span style="float:right;color:#94A3B8;font-size:0.85rem;">{data_ora}</span>
                     </div>
-                    <div style="margin-top:0.5rem;color:#E2E8F0;">{str(row.get('Riflessioni & Note', '')).replace(chr(10), '<br>')}</div>
+                    <div style="margin-top:0.5rem;color:#E2E8F0;">{note_j}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
