@@ -107,6 +107,37 @@ def aggiorna_colonna_rr(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def aggiungi_posizione(
+    asset: str,
+    direzione: str,
+    tf: str,
+    ingresso: float,
+    sl: float,
+    tp: float,
+    note: str,
+):
+    nuova_riga = pd.DataFrame(
+        [
+            {
+                "Asset": asset.strip().upper() or "XAU/USD",
+                "Direzione": direzione if direzione in ["LONG", "SHORT"] else "LONG",
+                "TF": tf or "M15",
+                "Ingresso": float(ingresso or 0.0),
+                "Stop Loss": float(sl or 0.0),
+                "Take Profit": float(tp or 0.0),
+                "R:R": 0.0,
+                "Note": note.strip(),
+                "Verdetto": "Da analizzare",
+                "Analisi Agenti": "",
+            }
+        ]
+    )
+    nuova_riga = aggiorna_colonna_rr(nuova_riga)
+    st.session_state.posizioni_df = pd.concat(
+        [st.session_state.posizioni_df, nuova_riga], ignore_index=True
+    )
+
+
 def get_gemini_client():
     api_key = st.secrets.get("GEMINI_API_KEY", "")
     if not api_key:
@@ -125,6 +156,7 @@ def chiedi_gemini(prompt: str) -> str:
         return f"Errore AI: {e}"
 
 
+# --- STATO INIZIALE ---
 if "posizioni_df" not in st.session_state:
     base_df = pd.DataFrame(
         [
@@ -164,17 +196,28 @@ if "chat_messages" not in st.session_state:
         }
     ]
 
+if "analisi_idea_risultato" not in st.session_state:
+    st.session_state.analisi_idea_risultato = ""
+
+if "analisi_idea_meta" not in st.session_state:
+    st.session_state.analisi_idea_meta = {}
+
+if "setup_giorno_testo" not in st.session_state:
+    st.session_state.setup_giorno_testo = ""
+
+# --- HEADER ---
 st.markdown(
     """
     <div class="hero-banner">
         <div class="hero-badge">● Live Interactive Desk</div>
         <div class="hero-title">📡 Radar Trading AI</div>
-        <div class="hero-sub">Tabella stile Excel • Valutazione Agenti • Assistente AI con chat in tempo reale</div>
+        <div class="hero-sub">Tabella stile Excel • Valutazione Agenti • Analisi Idee Utente • Setup del Giorno • Chat AI</div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
+# --- SIDEBAR ---
 with st.sidebar:
     st.header("🎛️ Opzioni")
     mostra_grafico = st.toggle("Mostra grafico R:R", value=True)
@@ -198,6 +241,7 @@ with st.sidebar:
         st.session_state.chat_messages = [st.session_state.chat_messages[0]]
         st.rerun()
 
+# --- KPI ---
 df_kpi = st.session_state.posizioni_df
 tot_pos = len(df_kpi)
 n_ok = int(df_kpi["Verdetto"].astype(str).str.contains("APPROVATO", case=False, na=False).sum())
@@ -213,6 +257,7 @@ k4.metric("⚖️ R:R Medio", rr_medio)
 
 st.write("")
 
+# --- LAYOUT PRINCIPALE ---
 col_left, col_right = st.columns([1.45, 1.0], gap="large")
 
 with col_left:
@@ -290,13 +335,18 @@ with col_left:
         else:
             st.info("Nessuna nuova riga da analizzare.")
 
+    # --- GRAFICO R:R CORRETTO ---
     if mostra_grafico and len(st.session_state.posizioni_df) > 0:
         st.write("")
         st.subheader("📈 Rischio / Rendimento (R:R)")
         chart_df = st.session_state.posizioni_df.copy()
-        chart_df["Etichetta"] = chart_df["Asset"].astype(str) + " #" + (chart_df.index + 1).astype(str)
-        st.bar_chart(chart_df.set_index("Etichetta")["R:R"], height=210)
+        chart_df["Etichetta"] = (
+            chart_df["Asset"].astype(str) + " #" + (chart_df.index + 1).astype(str)
+        )
+        chart_df["RR"] = pd.to_numeric(chart_df["R:R"], errors="coerce").fillna(0.0)
+        st.bar_chart(chart_df, x="Etichetta", y="RR", height=210)
 
+    # --- SCHEDE AGENTI ---
     if mostra_schede:
         st.write("")
         st.subheader("🧠 Report Agenti")
@@ -324,11 +374,151 @@ with col_left:
                 unsafe_allow_html=True,
             )
 
+    st.write("")
+
+    # --- SEZIONE 1: ANALISI DELLE IDEE DEGLI UTENTI ---
+    st.subheader("💡 Analisi Idee Utente")
+    st.caption("Scrivi un'idea grezza o un'intuizione operativa: l'AI la valuta, evidenzia i rischi e ti dice cosa serve per confermarla.")
+
+    idea_c1, idea_c2, idea_c3 = st.columns([2, 1, 1])
+    idea_asset = idea_c1.text_input("Asset idea", value="XAU/USD", key="idea_asset")
+    idea_dir = idea_c2.selectbox("Direzione idea", ["LONG", "SHORT"], key="idea_dir")
+    idea_tf = idea_c3.selectbox("Timeframe idea", ["M5", "M15", "M30", "H1", "H4", "D1"], index=1, key="idea_tf")
+
+    idea_testo = st.text_area(
+        "Descrivi la tua idea di trading",
+        placeholder="Es. Vedo l'oro che rimbalza sul minimo della sessione europea e vorrei entrare long se rompe il micro-massimo con candela forte...",
+        height=90,
+        key="idea_testo",
+    )
+
+    idea_p1, idea_p2, idea_p3 = st.columns(3)
+    idea_entry = idea_p1.number_input("Ingresso ipotizzato", value=0.0, format="%.5f", key="idea_entry")
+    idea_sl = idea_p2.number_input("SL ipotizzato", value=0.0, format="%.5f", key="idea_sl")
+    idea_tp = idea_p3.number_input("TP ipotizzato", value=0.0, format="%.5f", key="idea_tp")
+
+    if st.button("🔍 Analizza questa idea", type="primary", use_container_width=True):
+        if not idea_testo.strip():
+            st.warning("Scrivi prima una breve descrizione della tua idea.")
+        else:
+            prompt_idea = (
+                "Sei un senior trading mentor e analista. Analizza in italiano questa idea grezza dell'utente:\n"
+                f"- Asset: {idea_asset} | Direzione: {idea_dir} | TF: {idea_tf}\n"
+                f"- Livelli ipotizzati: Ingresso={idea_entry}, SL={idea_sl}, TP={idea_tp}\n"
+                f"- Idea: {idea_testo}\n\n"
+                "Rispondi con quattro sezioni brevi e chiare:\n"
+                "1. **Lettura dell'idea**\n"
+                "2. **Punti di forza**\n"
+                "3. **Rischi e trappole possibili**\n"
+                "4. **Cosa verificare prima di entrare**"
+            )
+            with st.spinner("Sto analizzando la tua idea..."):
+                st.session_state.analisi_idea_risultato = chiedi_gemini(prompt_idea)
+                st.session_state.analisi_idea_meta = {
+                    "asset": idea_asset,
+                    "direzione": idea_dir,
+                    "tf": idea_tf,
+                    "ingresso": idea_entry,
+                    "sl": idea_sl,
+                    "tp": idea_tp,
+                    "note": f"Idea: {idea_testo[:90]}",
+                }
+
+    if st.session_state.analisi_idea_risultato:
+        st.markdown(
+            f"""
+            <div class="trade-card card-wait">
+                <div><strong>💡 Valutazione Idea — {st.session_state.analisi_idea_meta.get('asset', '')} ({st.session_state.analisi_idea_meta.get('direzione', '')})</strong></div>
+                <div style="margin-top:0.55rem;">{st.session_state.analisi_idea_risultato.replace(chr(10), '<br>')}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("➕ Porta questa idea nella Tabella Posizioni", use_container_width=True):
+            meta = st.session_state.analisi_idea_meta
+            aggiungi_posizione(
+                meta.get("asset", "XAU/USD"),
+                meta.get("direzione", "LONG"),
+                meta.get("tf", "M15"),
+                meta.get("ingresso", 0.0),
+                meta.get("sl", 0.0),
+                meta.get("tp", 0.0),
+                meta.get("note", "Idea importata"),
+            )
+            st.toast("Idea aggiunta alla tabella posizioni!", icon="➕")
+            st.rerun()
+
+    st.write("")
+
+    # --- SEZIONE 2: SETUP CONSIGLIATI DURANTE IL GIORNO ---
+    st.subheader("🧭 Setup del Giorno")
+    st.caption("Genera durante la giornata possibili spunti di setup da monitorare in base allo stile operativo e alla sessione.")
+
+    sg1, sg2, sg3 = st.columns([2, 1.2, 1.2])
+    asset_giorno = sg1.multiselect(
+        "Asset da monitorare oggi",
+        ["XAU/USD", "GBP/CHF", "EUR/USD", "USD/JPY", "BTC/USD", "NAS100"],
+        default=["XAU/USD", "GBP/CHF"],
+        key="asset_giorno",
+    )
+    stile_giorno = sg2.selectbox(
+        "Stile",
+        ["Intraday / Scalping", "Swing / Intraday", "Breakout & Pullback"],
+        key="stile_giorno",
+    )
+    sessione_giorno = sg3.selectbox(
+        "Sessione",
+        ["Sessione Europea", "Sessione USA / Overlap", "Intera Giornata"],
+        key="sessione_giorno",
+    )
+
+    if st.button("✨ Genera setup consigliati per oggi", type="primary", use_container_width=True):
+        elenco_asset = ", ".join(asset_giorno) if asset_giorno else "XAU/USD, EUR/USD"
+        prompt_setup = (
+            "Sei un assistente di ricerca setup di trading. Proponi in italiano 2 o 3 possibili idee di setup "
+            "da osservare durante la giornata per questi strumenti: "
+            f"{elenco_asset} | Stile: {stile_giorno} | Contesto/Sessione: {sessione_giorno}.\n"
+            "Per ogni setup indica:\n"
+            "- **Asset e Direzione** (LONG o SHORT) + **Timeframe**\n"
+            "- **Scenario / Trigger** (cosa osservare sul grafico prima di valutare l'ingresso)\n"
+            "- **Invalidazione / Logica di rischio** e **R:R indicativo**\n"
+            "Chiudi con una breve nota che si tratta di spunti di studio e non di consulenza finanziaria."
+        )
+        with st.spinner("Sto preparando i setup della giornata..."):
+            st.session_state.setup_giorno_testo = chiedi_gemini(prompt_setup)
+
+    if st.session_state.setup_giorno_testo:
+        st.markdown(
+            f"""
+            <div class="trade-card card-ok">
+                <div><strong>🧭 Spunti Setup — {sessione_giorno} ({stile_giorno})</strong></div>
+                <div style="margin-top:0.55rem;">{st.session_state.setup_giorno_testo.replace(chr(10), '<br>')}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        with st.expander("➕ Aggiungi rapidamente un setup consigliato nella tabella"):
+            q_asset = st.text_input("Asset setup", value=asset_giorno[0] if asset_giorno else "XAU/USD", key="q_asset")
+            q_dir = st.selectbox("Direzione setup", ["LONG", "SHORT"], key="q_dir")
+            q_tf = st.selectbox("TF setup", ["M5", "M15", "M30", "H1", "H4"], index=1, key="q_tf")
+            q_c1, q_c2, q_c3 = st.columns(3)
+            q_in = q_c1.number_input("Ingresso", value=0.0, format="%.5f", key="q_in")
+            q_sl = q_c2.number_input("Stop Loss", value=0.0, format="%.5f", key="q_sl")
+            q_tp = q_c3.number_input("Take Profit", value=0.0, format="%.5f", key="q_tp")
+            q_note = st.text_input("Nota setup", value=f"Setup del giorno ({sessione_giorno})", key="q_note")
+
+            if st.button("Aggiungi setup alla tabella", key="btn_add_setup"):
+                aggiungi_posizione(q_asset, q_dir, q_tf, q_in, q_sl, q_tp, q_note)
+                st.toast("Setup aggiunto alla tabella!", icon="✅")
+                st.rerun()
+
+# --- COLONNA DESTRA: CHAT ASSISTENTE AI ---
 with col_right:
     st.subheader("💬 Assistente AI")
-    st.caption("Scrivi qui per fare domande sulle posizioni inserite a sinistra.")
+    st.caption("Scrivi qui per fare domande sulle posizioni, sulle idee o sui setup del giorno.")
 
-    chat_box = st.container(height=500, border=True)
+    chat_box = st.container(height=540, border=True)
     with chat_box:
         for m in st.session_state.chat_messages:
             with st.chat_message(m["role"]):
@@ -342,11 +532,15 @@ with col_right:
                 st.markdown(domanda)
 
         contesto_tabella = st.session_state.posizioni_df.to_markdown(index=False)
-        cronologia = "\n".join([f"{x['role'].upper()}: {x['content']}" for x in st.session_state.chat_messages[-6:]])
+        cronologia = "\n".join(
+            [f"{x['role'].upper()}: {x['content']}" for x in st.session_state.chat_messages[-6:]]
+        )
 
         prompt_finale = (
             "Sei un assistente di trading pratico e chiaro. Rispondi in italiano.\n"
             f"Posizioni attuali in tabella:\n{contesto_tabella}\n\n"
+            f"Ultima idea analizzata:\n{st.session_state.analisi_idea_risultato or 'Nessuna'}\n\n"
+            f"Setup del giorno attivi:\n{st.session_state.setup_giorno_testo or 'Nessuno'}\n\n"
             f"Conversazione recente:\n{cronologia}\n\n"
             f"Messaggio dell'utente: {domanda}"
         )
