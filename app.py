@@ -13,105 +13,130 @@ st.set_page_config(
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 
-# --- PALETTE CROMATICA & STILE VISIVO AVANZATO ---
+# --- STILE AD ALTO CONTRASTO ---
 st.markdown(
     """
     <style>
     .stApp {
-        background-color: #050811;
+        background-color: #060913;
         background-image:
-            radial-gradient(circle at 10% 12%, rgba(0, 229, 168, 0.16), transparent 36%),
-            radial-gradient(circle at 88% 15%, rgba(56, 189, 248, 0.16), transparent 38%),
-            radial-gradient(circle at 50% 92%, rgba(168, 85, 247, 0.14), transparent 44%);
+            radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 36%),
+            radial-gradient(circle at 88% 14%, rgba(56, 189, 248, 0.14), transparent 38%),
+            radial-gradient(circle at 50% 92%, rgba(139, 92, 246, 0.12), transparent 45%);
         background-attachment: fixed;
+        color: #F8FAFC;
     }
 
     .block-container {
-        padding-top: 1.35rem;
+        padding-top: 1.3rem;
         padding-bottom: 2.5rem;
     }
 
+    /* Testi e didascalie sempre ben visibili */
+    p, li, span, label, .stMarkdown, .stCaption {
+        color: #E2E8F0;
+    }
+
+    h1, h2, h3, h4 {
+        color: #FFFFFF !important;
+    }
+
+    /* Banner superiore */
     .hero-banner {
-        background: linear-gradient(125deg, rgba(15, 23, 42, 0.92) 0%, rgba(23, 37, 64, 0.85) 55%, rgba(30, 27, 75, 0.82) 100%);
-        backdrop-filter: blur(14px);
-        border: 1px solid rgba(99, 179, 237, 0.24);
-        border-radius: 20px;
-        padding: 1.45rem 1.7rem;
-        margin-bottom: 1.35rem;
-        box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        background: linear-gradient(125deg, #0F172A 0%, #162447 55%, #1E1B4B 100%);
+        border: 1px solid #38BDF8;
+        border-radius: 18px;
+        padding: 1.4rem 1.7rem;
+        margin-bottom: 1.3rem;
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
     }
 
     .hero-badge {
         display: inline-block;
-        font-size: 0.74rem;
-        font-weight: 700;
+        font-size: 0.75rem;
+        font-weight: 800;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #2EF2B8;
-        background: linear-gradient(90deg, rgba(16, 185, 129, 0.18), rgba(56, 189, 248, 0.14));
-        border: 1px solid rgba(46, 242, 184, 0.42);
+        color: #06281E;
+        background-color: #34D399;
         padding: 4px 12px;
         border-radius: 999px;
         margin-bottom: 0.6rem;
     }
 
     .hero-title {
-        font-size: 1.9rem;
+        font-size: 1.85rem;
         font-weight: 800;
-        background: linear-gradient(90deg, #FFFFFF 0%, #BAE6FD 55%, #A7F3D0 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+        color: #FFFFFF;
         margin: 0;
         line-height: 1.2;
     }
 
     .hero-sub {
-        font-size: 0.95rem;
-        color: #94A3B8;
+        font-size: 0.96rem;
+        color: #CBD5E1;
         margin-top: 0.4rem;
     }
 
+    /* Schede / cartelle principali */
     .stTabs [data-baseweb="tab-list"] {
         gap: 0.55rem;
-        background: rgba(15, 23, 42, 0.68);
-        padding: 0.4rem;
+        background-color: #0F172A;
+        padding: 0.45rem;
         border-radius: 14px;
-        border: 1px solid rgba(148, 163, 184, 0.16);
+        border: 1px solid #334155;
     }
 
     .stTabs [data-baseweb="tab"] {
         border-radius: 10px;
-        padding: 0.55rem 1rem;
-        font-weight: 600;
-        color: #CBD5E1;
-        background: transparent;
+        padding: 0.55rem 1.05rem;
+        font-weight: 700;
+        color: #CBD5E1 !important;
+        background-color: #1E293B;
     }
 
     .stTabs [aria-selected="true"] {
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(56, 189, 248, 0.22)) !important;
+        background: linear-gradient(135deg, #10B981 0%, #0284C7 100%) !important;
         color: #FFFFFF !important;
-        border: 1px solid rgba(56, 189, 248, 0.45) !important;
+        border: 1px solid #7DD3FC !important;
     }
 
+    /* Input, select e text area ad alto contrasto */
+    div[data-baseweb="input"] > div,
+    div[data-baseweb="select"] > div,
+    textarea {
+        background-color: #111827 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #475569 !important;
+        border-radius: 10px !important;
+    }
+
+    div[data-baseweb="input"] > div:focus-within,
+    div[data-baseweb="select"] > div:focus-within,
+    textarea:focus {
+        border-color: #38BDF8 !important;
+        box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25) !important;
+    }
+
+    /* Pulsanti primari */
     .stButton > button[kind="primary"],
     .stFormSubmitButton > button[kind="primary"] {
-        background: linear-gradient(135deg, #059669 0%, #0284C7 100%);
-        color: #FFFFFF;
-        border: 1px solid rgba(125, 211, 252, 0.35);
-        font-weight: 700;
+        background: linear-gradient(135deg, #10B981 0%, #0EA5E9 100%);
+        color: #FFFFFF !important;
+        border: 1px solid #BAE6FD;
+        font-weight: 800;
         border-radius: 11px;
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
     .stButton > button[kind="primary"]:hover,
     .stFormSubmitButton > button[kind="primary"]:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 8px 20px rgba(14, 165, 233, 0.32);
+        filter: brightness(1.08);
     }
 
+    /* Caselle calendario */
     .cal-day-box {
-        background: linear-gradient(160deg, rgba(15, 23, 42, 0.85), rgba(20, 30, 52, 0.75));
-        border: 1px solid rgba(148, 163, 184, 0.18);
+        background-color: #111827;
+        border: 1px solid #334155;
         border-radius: 12px;
         padding: 0.5rem 0.6rem;
         min-height: 66px;
@@ -119,20 +144,18 @@ st.markdown(
     }
 
     .cal-day-today {
-        border-color: #38BDF8;
-        background: linear-gradient(160deg, rgba(14, 165, 233, 0.20), rgba(15, 23, 42, 0.88));
-        box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+        border: 2px solid #38BDF8;
+        background-color: #0C2D48;
     }
 
     .cal-day-has-entry {
-        background: linear-gradient(160deg, rgba(16, 185, 129, 0.18), rgba(15, 23, 42, 0.86));
-        border-color: rgba(52, 211, 153, 0.52);
+        background-color: #062E22;
+        border: 1.5px solid #34D399;
     }
 
     .cal-day-selected {
-        border-color: #F59E0B;
-        background: linear-gradient(160deg, rgba(245, 158, 11, 0.20), rgba(15, 23, 42, 0.88));
-        box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.65);
+        border: 2px solid #FBBF24;
+        background-color: #2E2106;
     }
     </style>
     """,
@@ -203,17 +226,19 @@ if "cal_mese" not in st.session_state:
 if "giorno_selezionato" not in st.session_state:
     st.session_state.giorno_selezionato = oggi_reale.isoformat()
 
+# --- HEADER ---
 st.markdown(
     """
     <div class="hero-banner">
-        <div class="hero-badge">● Operative Workspace</div>
+        <div class="hero-badge">● Operative Desk</div>
         <div class="hero-title">📡 Radar Trading AI</div>
-        <div class="hero-sub">Analisi Idee • Setup AI in Tempo Reale • Supporto con Chat AI • Trading Journal a Calendario</div>
+        <div class="hero-sub">Analisi Idee • Setup AI con Ingressi, Stop e Target • Supporto Chat AI • Trading Journal</div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
+# --- SIDEBAR ---
 with st.sidebar:
     st.header("🎛️ Gestione Journal")
     uploaded_j = st.file_uploader("📂 Importa Journal (.csv)", type=["csv"])
@@ -239,6 +264,7 @@ with st.sidebar:
         st.session_state.chat_msgs = [st.session_state.chat_msgs[0]]
         st.rerun()
 
+# --- 4 CARTELLE PRINCIPALI ---
 tab_idee, tab_setup, tab_chat, tab_journal = st.tabs(
     [
         "💡 Analisi Idee",
@@ -253,7 +279,7 @@ tab_idee, tab_setup, tab_chat, tab_journal = st.tabs(
 # ==========================================
 with tab_idee:
     st.subheader("💡 Analisi Idee dell'Utente")
-    st.caption("Scrivi l'asset e la tua idea operativa, imposta Entry, Stop Loss e Take Profit e ricevi una valutazione completa.")
+    st.caption("Scrivi l'asset e la tua idea operativa, imposta Entry, Stop Loss e Take Profit e ricevi una valutazione chiara.")
 
     c1, c2, c3 = st.columns([2, 1, 1])
     idea_asset = c1.text_input("Asset", placeholder="Es. XAU/USD, GBP/CHF, BTC/USD ~47800...", key="t1_asset")
@@ -278,7 +304,7 @@ with tab_idee:
         else:
             asset_pulito = idea_asset.strip() or "Non specificato"
             prompt = (
-                "Sei un assistente di analisi per il trading. Valuta in modo chiaro, equilibrato e pratico "
+                "Sei un assistente di analisi per il trading. Valuta in modo diretto, chiaro e pratico "
                 "questa idea dell'utente:\n"
                 f"- Asset: {asset_pulito}\n"
                 f"- Direzione: {idea_dir}\n"
@@ -289,8 +315,8 @@ with tab_idee:
                 f"- Idea: {idea_desc}\n\n"
                 "REGOLA SUI PREZZI: Non inventare mai quotazioni attuali di mercato o livelli numerici "
                 "che non sono stati forniti dall'utente. Se Entry, SL o TP sono pari a 0.0, segnalalo "
-                "chiaramente senza inventare prezzi a caso.\n\n"
-                "Struttura la risposta in 4 punti brevi:\n"
+                "senza inventare cifre a caso.\n\n"
+                "Rispondi con quattro punti brevi e concreti:\n"
                 "1. **Lettura dell'idea e coerenza dei livelli (Entry / SL / TP)**\n"
                 "2. **Punti di forza**\n"
                 "3. **Rischi e possibili falsi segnali**\n"
@@ -304,7 +330,7 @@ with tab_idee:
             titolo_asset = idea_asset.strip() or "Asset"
             st.markdown(
                 f"### 💡 Risultato Analisi — {titolo_asset} ({idea_dir} • {idea_tf})  \n"
-                f"`Entry: {idea_entry}` • `SL: {idea_sl}` • `TP: {idea_tp}`"
+                f"**Entry:** `{idea_entry}` • **Stop Loss:** `{idea_sl}` • **Take Profit:** `{idea_tp}`"
             )
             st.markdown(st.session_state.analisi_idea_out)
 
@@ -314,17 +340,17 @@ with tab_idee:
 with tab_setup:
     st.subheader("🧭 Setup Consigliati dall'Agente AI")
     st.caption(
-        "Scrivi l'asset (puoi includere anche il prezzo attuale, es. `BTC/USD ~47800`) e scegli lo stile operativo: "
-        "l'analisi viene elaborata in tempo reale indicando Entry, Stop Loss e Take Profit in base alle confluenze."
+        "Scrivi l'asset (consigliato includere il prezzo attuale, es. `BTC/USD ~47800`) e lo stile operativo: "
+        "ricevi setup validi con motivazione breve, Ingresso, Stop Loss e Take Profit."
     )
 
     adesso_str = datetime.now().strftime("%d/%m/%Y %H:%M")
-    st.caption(f"🕒 Riferimento temporale analisi in tempo reale: **{adesso_str}**")
+    st.caption(f"🕒 Analisi in tempo reale — Riferimento: **{adesso_str}**")
 
     s1, s2 = st.columns([2, 1.3])
     setup_asset = s1.text_input(
         "Asset",
-        placeholder="Scrivi l'asset (es. XAU/USD, GBP/CHF, BTC/USD ~47800...)",
+        placeholder="Es. BTC/USD ~47800, XAU/USD ~2650, GBP/CHF ~1.1240...",
         key="t2_asset",
     )
     setup_stile = s2.selectbox(
@@ -339,29 +365,28 @@ with tab_setup:
         else:
             asset_target = setup_asset.strip()
             prompt_s = (
-                "Sei un agente AI di analisi tecnica operativa in tempo reale. Analizza lo strumento "
-                f"**{asset_target}** con stile **{setup_stile}** tenendo conto del momento attuale "
-                f"({adesso_str}).\n"
-                "REGOLA FONDAMENTALE SUI PREZZI: Non hai accesso a un feed di quotazioni live autonomo. "
-                "Se l'utente ha scritto un prezzo o una fascia numerica nel campo Asset, usa ESCLUSIVAMENTE "
-                "quel riferimento per strutturare Entry, Stop Loss e Take Profit in scala con quel valore. "
-                "Se invece non ha scritto alcun numero di prezzo, NON inventare cifre arbitrarie o fuori scala: "
-                "indica Entry, Stop Loss e Take Profit come zone strutturali / livelli chiave da verificare sul grafico "
-                "e invita a indicare il prezzo attuale per ottenere livelli numerici precisi.\n\n"
-                "Fornisci una proposta strutturata che includa:\n"
-                "- **Direzione** (LONG o SHORT) e **Timeframe** consigliato\n"
-                "- **Confluenze tecniche** (struttura di mercato, zone di liquidità/supporto/resistenza, momentum)\n"
-                "- **Entry**, **Stop Loss** e **Take Profit** coerenti con le confluenze\n"
-                "- **Condizione di invalidazione**\n"
-                "Chiudi con una breve riga indicando che si tratta di spunti di studio e analisi e non di consulenza finanziaria."
-            )
-            with st.spinner(f"Analisi in tempo reale su {asset_target} in corso..."):
+                "Sei un agente AI operativo di trading. Analizza **{asset_target}** con stile **{setup_stile}** "
+                f"alla data/ora **{adesso_str}**.\n"
+                "REGOLA SUI PREZZI: Non hai un feed live autonomo. Se l'utente ha indicato un prezzo o una fascia "
+                "numerica nell'asset, usa ESCLUSIVAMENTE quel riferimento per indicare valori numerici concreti e "
+                "coerenti con la direzione (LONG o SHORT). Se l'utente NON ha indicato alcun prezzo numerico, NON "
+                "inventare cifre a caso o fuori scala: indica i livelli come zone strutturali da verificare sul "
+                "grafico e invita a inserire il prezzo attuale per avere valori numerici precisi.\n\n"
+                "Comunica setup validi in modo sintetico e diretto usando esattamente questa struttura per ogni setup:\n"
+                "- **Setup & Direzione** (LONG / SHORT, Timeframe)\n"
+                "- **Motivazione breve** (2-3 righe su struttura e confluenze)\n"
+                "- **Ingresso:** ...\n"
+                "- **Stop Loss:** ...\n"
+                "- **Take Profit:** ...\n"
+                "Chiudi con una breve riga che ricorda che si tratta di spunti di analisi e non di consulenza finanziaria."
+            ).format(asset_target=asset_target, setup_stile=setup_stile, adesso_str=adesso_str)
+            with st.spinner(f"Elaborazione setup su {asset_target}..."):
                 st.session_state.setup_ai_out = chiedi_gemini(prompt_s)
 
     if st.session_state.setup_ai_out:
         with st.container(border=True):
             asset_mostrato = setup_asset.strip() or "Asset"
-            st.markdown(f"### 🧭 Setup in Tempo Reale — {asset_mostrato} ({setup_stile})")
+            st.markdown(f"### 🧭 Setup Validi — {asset_mostrato} ({setup_stile})")
             st.markdown(st.session_state.setup_ai_out)
 
 # ==========================================
@@ -423,7 +448,7 @@ with tab_journal:
 
     nome_mese = MESI_IT.get(st.session_state.cal_mese, "")
     nav2.markdown(
-        f"<h4 style='text-align:center;margin:0.2rem 0;color:#7DD3FC;'>📅 {nome_mese} {st.session_state.cal_anno}</h4>",
+        f"<h4 style='text-align:center;margin:0.2rem 0;color:#38BDF8;'>📅 {nome_mese} {st.session_state.cal_anno}</h4>",
         unsafe_allow_html=True,
     )
 
@@ -450,7 +475,7 @@ with tab_journal:
     cols_hdr = st.columns(7)
     for idx_g, g_nome in enumerate(giorni_sett):
         cols_hdr[idx_g].markdown(
-            f"<div style='text-align:center;font-weight:700;color:#38BDF8;padding:0.25rem 0;'>{g_nome}</div>",
+            f"<div style='text-align:center;font-weight:800;color:#7DD3FC;padding:0.25rem 0;'>{g_nome}</div>",
             unsafe_allow_html=True,
         )
 
@@ -460,7 +485,7 @@ with tab_journal:
         for idx_col, giorno_num in enumerate(settimana):
             with cols_week[idx_col]:
                 if giorno_num == 0:
-                    st.markdown("<div class='cal-day-box' style='opacity:0.22;'></div>", unsafe_allow_html=True)
+                    st.markdown("<div class='cal-day-box' style='opacity:0.25;'></div>", unsafe_allow_html=True)
                 else:
                     data_obj = date(st.session_state.cal_anno, st.session_state.cal_mese, giorno_num)
                     iso_str = data_obj.isoformat()
@@ -476,16 +501,16 @@ with tab_journal:
                     if is_selected:
                         classi_box.append("cal-day-selected")
 
-                    badge_oggi = " <span style='color:#38BDF8;font-size:0.72rem;'>• OGGI</span>" if is_today else ""
+                    badge_oggi = " <span style='color:#38BDF8;font-size:0.74rem;font-weight:800;'>• OGGI</span>" if is_today else ""
                     badge_voci = (
-                        f"<div style='font-size:0.76rem;color:#34D399;font-weight:600;margin-top:0.25rem;'>📝 {n_voci} {'voce' if n_voci == 1 else 'voci'}</div>"
+                        f"<div style='font-size:0.78rem;color:#34D399;font-weight:700;margin-top:0.25rem;'>📝 {n_voci} {'voce' if n_voci == 1 else 'voci'}</div>"
                         if n_voci > 0
-                        else "<div style='font-size:0.72rem;color:#64748B;margin-top:0.25rem;'>—</div>"
+                        else "<div style='font-size:0.74rem;color:#94A3B8;margin-top:0.25rem;'>—</div>"
                     )
 
                     st.markdown(
                         f"<div class='{' '.join(classi_box)}'>"
-                        f"<div style='font-weight:700;font-size:0.94rem;color:#F8FAFC;'>{giorno_num}{badge_oggi}</div>"
+                        f"<div style='font-weight:800;font-size:0.95rem;color:#FFFFFF;'>{giorno_num}{badge_oggi}</div>"
                         f"{badge_voci}"
                         f"</div>",
                         unsafe_allow_html=True,
