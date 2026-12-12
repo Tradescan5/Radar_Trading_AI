@@ -1,4 +1,4 @@
-import calendar
+import calendarimport calendar
 from datetime import date, datetime
 import pandas as pd
 import streamlit as st
@@ -13,7 +13,6 @@ st.set_page_config(
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 
-# --- PALETTE CROMATICA & STILE VISIVO AVANZATO ---
 st.markdown(
     """
     <style>
@@ -71,7 +70,6 @@ st.markdown(
         margin-top: 0.4rem;
     }
 
-    /* Tabs colorate e moderne */
     .stTabs [data-baseweb="tab-list"] {
         gap: 0.55rem;
         background: rgba(15, 23, 42, 0.68);
@@ -94,7 +92,6 @@ st.markdown(
         border: 1px solid rgba(56, 189, 248, 0.45) !important;
     }
 
-    /* Pulsanti principali con gradiente */
     .stButton > button[kind="primary"],
     .stFormSubmitButton > button[kind="primary"] {
         background: linear-gradient(135deg, #059669 0%, #0284C7 100%);
@@ -111,7 +108,6 @@ st.markdown(
         box-shadow: 0 8px 20px rgba(14, 165, 233, 0.32);
     }
 
-    /* Caselle calendario */
     .cal-day-box {
         background: linear-gradient(160deg, rgba(15, 23, 42, 0.85), rgba(20, 30, 52, 0.75));
         border: 1px solid rgba(148, 163, 184, 0.18);
@@ -119,7 +115,6 @@ st.markdown(
         padding: 0.5rem 0.6rem;
         min-height: 66px;
         margin-bottom: 0.25rem;
-        transition: border-color 0.15s ease, transform 0.15s ease;
     }
 
     .cal-day-today {
@@ -177,7 +172,6 @@ def chiedi_gemini(prompt: str) -> str:
         return f"Errore AI: {e}"
 
 
-# --- STATO APPLICAZIONE ---
 oggi_reale = date.today()
 
 if "analisi_idea_out" not in st.session_state:
@@ -208,7 +202,6 @@ if "cal_mese" not in st.session_state:
 if "giorno_selezionato" not in st.session_state:
     st.session_state.giorno_selezionato = oggi_reale.isoformat()
 
-# --- HEADER ---
 st.markdown(
     """
     <div class="hero-banner">
@@ -220,7 +213,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- SIDEBAR ---
 with st.sidebar:
     st.header("🎛️ Gestione Journal")
     uploaded_j = st.file_uploader("📂 Importa Journal (.csv)", type=["csv"])
@@ -246,7 +238,6 @@ with st.sidebar:
         st.session_state.chat_msgs = [st.session_state.chat_msgs[0]]
         st.rerun()
 
-# --- 4 CARTELLE PRINCIPALI ---
 tab_idee, tab_setup, tab_chat, tab_journal = st.tabs(
     [
         "💡 Analisi Idee",
@@ -580,4 +571,4 @@ with tab_journal:
                         f"**{row.get('Asset', '')}** • {row.get('Direzione', '')} • TF {row.get('Timeframe', '')} • "
                         f"**{row.get('Esito / Stato', '')}** — *{row.get('Data', '')} {row.get('Ora', '')}*"
                     )
-                    st.markdown(str(row.get("Riflessioni & Note", ""))
+                    st.write(str(row.get("Riflessioni & Note", "")))
