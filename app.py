@@ -205,7 +205,6 @@ def normalizza_simbolo_tv(simbolo: str) -> str:
     s = (simbolo or "").strip().upper()
     if not s:
         return "BINANCE:BTCUSDT"
-    # Rimuove eventuali note tra parentesi o dopo ~
     s = s.split("(")[0].split("~")[0].strip()
     mappa_rapida = {
         "BTC/USD": "BINANCE:BTCUSDT",
@@ -232,49 +231,9 @@ def normalizza_simbolo_tv(simbolo: str) -> str:
     return s
 
 
-def mostra_grafico_tradingview(
-    simbolo: str,
-    tf: str = "M15",
-    entry: float = 0.0,
-    sl: float = 0.0,
-    tp: float = 0.0,
-    altezza: int = 440,
-    uid: str = "tv_main",
-):
+def mostra_grafico_tradingview(simbolo: str, tf: str = "M15", altezza: int = 450, uid: str = "tv_setup"):
     tv_symbol = normalizza_simbolo_tv(simbolo)
     interval = TF_TO_TV_INTERVAL.get(tf, "15")
-
-    linee_js = []
-    if entry and float(entry) > 0:
-        linee_js.append(
-            f"chart.createShape({{time: now}}, {{shape: 'horizontal_line', price: {float(entry)}, text: 'ENTRY {float(entry)}', overrides: {{linecolor: '#38BDF8', linewidth: 2, textcolor: '#38BDF8'}}}});"
-        )
-    if sl and float(sl) > 0:
-        linee_js.append(
-            f"chart.createShape({{time: now}}, {{shape: 'horizontal_line', price: {float(sl)}, text: 'SL {float(sl)}', overrides: {{linecolor: '#F87171', linewidth: 2, textcolor: '#F87171'}}}});"
-        )
-    if tp and float(tp) > 0:
-        linee_js.append(
-            f"chart.createShape({{time: now}}, {{shape: 'horizontal_line', price: {float(tp)}, text: 'TP {float(tp)}', overrides: {{linecolor: '#34D399', linewidth: 2, textcolor: '#34D399'}}}});"
-        )
-
-    blocco_linee = "\n".join(linee_js)
-    script_disegno = ""
-    if blocco_linee:
-        script_disegno = f"""
-        setTimeout(() => {{
-            try {{
-                const tvEl = document.getElementById('{uid}');
-                const chart = tvEl && tvEl.chart ? tvEl.chart() : null;
-                const now = Math.floor(Date.now() / 1000);
-                if (chart && chart.createShape) {{
-                    {blocco_linee}
-                }}
-            }} catch (err) {{
-                console.log('Overlay livelli:', err);
-            }}
-        }}, 2200);
-        """
 
     html_code = f"""
     <div style="height:{altezza}px;width:100%;border-radius:14px;overflow:hidden;border:1px solid #334155;background:#0F172A;">
@@ -288,9 +247,6 @@ def mostra_grafico_tradingview(
         style="width:100%;height:100%;"
       ></tv-advanced-chart>
     </div>
-    <script>
-      {script_disegno}
-    </script>
     """
     components.html(html_code, height=altezza + 12)
 
@@ -302,15 +258,6 @@ if "analisi_idea_out" not in st.session_state:
 
 if "setup_ai_out" not in st.session_state:
     st.session_state.setup_ai_out = ""
-
-if "setup_entry_vis" not in st.session_state:
-    st.session_state.setup_entry_vis = 0.0
-
-if "setup_sl_vis" not in st.session_state:
-    st.session_state.setup_sl_vis = 0.0
-
-if "setup_tp_vis" not in st.session_state:
-    st.session_state.setup_tp_vis = 0.0
 
 if "chat_msgs" not in st.session_state:
     st.session_state.chat_msgs = [
@@ -340,7 +287,7 @@ st.markdown(
     <div class="hero-banner">
         <div class="hero-badge">● Live Market Desk</div>
         <div class="hero-title">📡 Radar Trading AI</div>
-        <div class="hero-sub">Grafico TradingView in Tempo Reale • Setup AI con Livelli a Grafico • Analisi Idee • Chat AI • Journal</div>
+        <div class="hero-sub">Analisi Idee • Setup AI in Tempo Reale con TradingView • Supporto Chat AI • Trading Journal</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -387,10 +334,10 @@ tab_idee, tab_setup, tab_chat, tab_journal = st.tabs(
 # ==========================================
 with tab_idee:
     st.subheader("💡 Analisi Idee dell'Utente")
-    st.caption("Scrivi l'asset e la tua idea operativa, imposta Entry, Stop Loss e Take Profit e visualizza i livelli sul grafico TradingView.")
+    st.caption("Scrivi l'asset e la tua idea operativa, imposta Entry, Stop Loss e Take Profit e ricevi una valutazione chiara.")
 
     c1, c2, c3 = st.columns([2, 1, 1])
-    idea_asset = c1.text_input("Asset / Simbolo", value="BINANCE:BTCUSDT", placeholder="Es. BINANCE:BTCUSDT, OANDA:XAUUSD, FX:GBPCHF...", key="t1_asset")
+    idea_asset = c1.text_input("Asset", placeholder="Es. XAU/USD, GBP/CHF, BTC/USD ~47800...", key="t1_asset")
     idea_dir = c2.selectbox("Direzione", ["LONG", "SHORT"], key="t1_dir")
     idea_tf = c3.selectbox("Timeframe", ["M1", "M5", "M15", "M30", "H1", "H4", "D1"], index=2, key="t1_tf")
 
@@ -399,20 +346,10 @@ with tab_idee:
     idea_sl = l2.number_input("Stop Loss", value=0.0, format="%.5f", key="t1_sl")
     idea_tp = l3.number_input("Take Profit", value=0.0, format="%.5f", key="t1_tp")
 
-    mostra_grafico_tradingview(
-        simbolo=idea_asset,
-        tf=idea_tf,
-        entry=idea_entry,
-        sl=idea_sl,
-        tp=idea_tp,
-        altezza=420,
-        uid="tv_idee",
-    )
-
     idea_desc = st.text_area(
         "La tua idea",
         placeholder="Descrivi cosa stai osservando sul grafico, il contesto e perché valuti questa direzione...",
-        height=110,
+        height=120,
         key="t1_desc",
     )
 
@@ -459,7 +396,7 @@ with tab_setup:
     st.subheader("🧭 Setup Consigliati dall'Agente AI in Tempo Reale")
     st.caption(
         "Osserva il grafico TradingView in tempo reale, scrivi l'asset (consigliato includere il prezzo attuale visibile sul chart, "
-        "es. `BINANCE:BTCUSDT ~47800`) e scegli lo stile operativo: ricevi setup validi con motivazione breve, Ingresso, Stop Loss e Take Profit."
+        "es. `BINANCE:BTCUSDT ~47800`) e scegli lo stile operativo: l'AI fornisce in tempo reale Ingresso, Stop Loss e Take Profit con motivazione breve."
     )
 
     adesso_str = datetime.now().strftime("%d/%m/%Y %H:%M")
@@ -484,33 +421,9 @@ with tab_setup:
         key="t2_tf",
     )
 
-    # Campi per illustrare direttamente a grafico i livelli del setup
-    v1, v2, v3 = st.columns(3)
-    vis_entry = v1.number_input(
-        "Illustra Ingresso su grafico",
-        value=float(st.session_state.setup_entry_vis),
-        format="%.5f",
-        key="t2_vis_entry",
-    )
-    vis_sl = v2.number_input(
-        "Illustra Stop Loss su grafico",
-        value=float(st.session_state.setup_sl_vis),
-        format="%.5f",
-        key="t2_vis_sl",
-    )
-    vis_tp = v3.number_input(
-        "Illustra Take Profit su grafico",
-        value=float(st.session_state.setup_tp_vis),
-        format="%.5f",
-        key="t2_vis_tp",
-    )
-
     mostra_grafico_tradingview(
         simbolo=setup_asset,
         tf=setup_tf,
-        entry=vis_entry,
-        sl=vis_sl,
-        tp=vis_tp,
         altezza=450,
         uid="tv_setup",
     )
@@ -524,10 +437,11 @@ with tab_setup:
                 "Sei un agente AI operativo di trading. Analizza **{asset_target}** con stile **{setup_stile}** "
                 f"su timeframe **{setup_tf}** alla data/ora **{adesso_str}**.\n"
                 "REGOLA SUI PREZZI: Non hai un feed live autonomo. Se l'utente ha indicato un prezzo o una fascia "
-                "numerica nell'asset, usa ESCLUSIVAMENTE quel riferimento per indicare valori numerici concreti e "
-                "coerenti con la direzione (LONG o SHORT). Se l'utente NON ha indicato alcun prezzo numerico, NON "
-                "inventare cifre a caso o fuori scala: indica i livelli come zone strutturali da verificare sul "
-                "grafico e invita a inserire il prezzo attuale letto sul grafico per avere valori numerici precisi.\n\n"
+                "numerica nell'asset, usa ESCLUSIVAMENTE quel riferimento per indicare in tempo reale Ingresso, "
+                "Stop Loss e Take Profit numerici concreti e coerenti con la direzione (LONG o SHORT). Se l'utente "
+                "NON ha indicato alcun prezzo numerico, NON inventare cifre a caso o fuori scala: indica i livelli "
+                "come zone strutturali da verificare sul grafico e invita a inserire il prezzo attuale letto sul "
+                "grafico per avere valori numerici precisi.\n\n"
                 "Comunica setup validi in modo sintetico e diretto usando esattamente questa struttura per ogni setup:\n"
                 "- **Setup & Direzione** (LONG / SHORT, Timeframe)\n"
                 "- **Motivazione breve** (2-3 righe su struttura e confluenze)\n"
@@ -547,7 +461,7 @@ with tab_setup:
     if st.session_state.setup_ai_out:
         with st.container(border=True):
             asset_mostrato = setup_asset.strip() or "Asset"
-            st.markdown(f"### 🧭 Setup Validi — {asset_mostrato} ({setup_stile} • {setup_tf})")
+            st.markdown(f"### 🧭 Setup Validi in Tempo Reale — {asset_mostrato} ({setup_stile} • {setup_tf})")
             st.markdown(st.session_state.setup_ai_out)
 
 # ==========================================
