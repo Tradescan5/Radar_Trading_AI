@@ -62,24 +62,6 @@ st.markdown(
         color: #94A3B8;
         margin-top: 0.35rem;
     }
-    .info-card {
-        background: rgba(15, 23, 42, 0.84);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        border-left: 4px solid #38BDF8;
-        border-radius: 14px;
-        padding: 1.1rem 1.25rem;
-        margin-top: 0.8rem;
-        margin-bottom: 1rem;
-    }
-    .journal-entry {
-        background: rgba(17, 24, 39, 0.82);
-        border: 1px solid rgba(148, 163, 184, 0.16);
-        border-left: 4px solid #10B981;
-        border-radius: 12px;
-        padding: 0.95rem 1.15rem;
-        margin-bottom: 0.8rem;
-    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -207,16 +189,9 @@ with tab_idee:
                 st.session_state.analisi_idea_out = chiedi_gemini(prompt)
 
     if st.session_state.analisi_idea_out:
-        idea_html = st.session_state.analisi_idea_out.replace("\n", "<br>")
-        st.markdown(
-            f"""
-            <div class="info-card">
-                <strong>💡 Risultato Analisi — {idea_asset} ({idea_dir} • {idea_tf})</strong>
-                <div style="margin-top:0.6rem;line-height:1.55;">{idea_html}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown(f"### 💡 Risultato Analisi — {idea_asset} ({idea_dir} • {idea_tf})")
+            st.markdown(st.session_state.analisi_idea_out)
 
 # ==========================================
 # CARTELLA 2: SETUP CONSIGLIATI DALL'AGENTE AI
@@ -259,16 +234,9 @@ with tab_setup:
             st.session_state.setup_ai_out = chiedi_gemini(prompt_s)
 
     if st.session_state.setup_ai_out:
-        setup_html = st.session_state.setup_ai_out.replace("\n", "<br>")
-        st.markdown(
-            f"""
-            <div class="info-card" style="border-left-color:#10B981;">
-                <strong>🧭 Setup Suggeriti — {setup_sess} ({setup_stile})</strong>
-                <div style="margin-top:0.6rem;line-height:1.55;">{setup_html}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown(f"### 🧭 Setup Suggeriti — {setup_sess} ({setup_stile})")
+            st.markdown(st.session_state.setup_ai_out)
 
 # ==========================================
 # CARTELLA 3: SUPPORTO CON CHAT DELL'AI
@@ -358,22 +326,9 @@ with tab_journal:
         st.info("Il tuo Trading Journal è ancora vuoto. Aggiungi la prima voce qui sopra.")
     else:
         for _, row in st.session_state.journal_df.iloc[::-1].iterrows():
-            data_ora = str(row.get("Data/Ora", ""))
-            asset_j = str(row.get("Asset", ""))
-            dir_j = str(row.get("Direzione", ""))
-            tf_j = str(row.get("Timeframe", ""))
-            esito_j = str(row.get("Esito / Stato", ""))
-            note_j = str(row.get("Riflessioni & Note", "")).replace("\n", "<br>")
-
-            st.markdown(
-                f"""
-                <div class="journal-entry">
-                    <div>
-                        <strong>{asset_j}</strong> • {dir_j} • TF {tf_j} •
-                        <strong>{esito_j}</strong>
-                        <span style="float:right;color:#94A3B8;font-size:0.85rem;">{data_ora}</span>
-                    </div>
-                    <div style="margin-top:0.5rem;color:#E2E8F0;">{note_j}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+            with st.container(border=True):
+                st.markdown(
+                    f"**{row.get('Asset', '')}** • {row.get('Direzione', '')} • TF {row.get('Timeframe', '')} • "
+                    f"**{row.get('Esito / Stato', '')}** — *{row.get('Data/Ora', '')}*"
+                )
+                st.markdown(str(row.get("Riflessioni & Note", "")))
