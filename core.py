@@ -1,7 +1,8 @@
-"""Motore del desk: dati, indicatori, agenti Claude, piano di trade e journal."""
+"""Motore del desk: dati, indicatori, agenti IA, piano di trade e journal."""
 import json
 import re
 import sqlite3
+import time
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 
@@ -145,6 +146,103 @@ AGENTS = {
 }
 
 
+for _k, (_n, _r, _i) in {
+    "technical": ("Orione", "Analista Tecnico", "🔭"),
+    "higher_tf": ("Atlante", "Stratega Multi-Timeframe", "🧭"),
+    "sentiment": ("Eco", "Sentiment & News", "📰"),
+    "devil": ("Nemesi", "Avvocato del Diavolo", "😈"),
+    "risk": ("Aegis", "Risk Manager", "🛡️"),
+    "head": ("Apex", "Head Trader", "🎯"),
+}.items():
+    AGENTS[_k].update(name=_n, role=_r)
+    AGENTS[_k]["icon"] = _i
+
+AGENTS["mentor"] = {
+    "name": "Mentore", "role": "Revisore dei tuoi trade", "icon": "🧑‍🏫",
+    "system": COMMON + " Ruolo: coach onesto. Valuti un trade personale dell'utente confrontandolo con i dati di "
+              "mercato attuali (trend, livelli, volatilità, R:R). Non adulare: se il trade è debole, dillo. "
+              'Schema: {"score":0-10,"verdict":"solido|discutibile|da evitare","strengths":["..."],'
+              '"weaknesses":["..."],"risk_comment":"...","suggestion":"..."}',
+}
+AGENTS["chat"] = {
+    "name": "Sibilla", "role": "Assistente privata", "icon": "🔮",
+    "system": "Sei Sibilla, l'assistente privata di trading dell'utente. Rispondi in italiano, in modo chiaro, "
+              "concreto e amichevole. Conosci il suo journal (riportato sotto). Non prevedere i prezzi con "
+              "certezza, non promettere profitti e ricorda i rischi quando serve. Non è consulenza finanziaria.",
+}
+AGENTS["journal"] = {
+    "name": "Cronos", "role": "Analista del journal", "icon": "🕰️",
+    "system": "Sei Cronos, analista del trading journal. Ricevi statistiche e ultimi trade in JSON. Individua "
+              "pattern (simboli, direzione, confidenza, R:R, trade AI vs personali) e dai 3-5 azioni concrete "
+              "per migliorare il winrate. Sii onesto: se i trade sono pochi, dillo. Rispondi in italiano, "
+              "in markdown breve.",
+}
+
+
+def call_chat(api_key: str, model: str, system: str, messages: list, provider: str = "gemini") -> str:
+    if provider == "gemini":
+        from google import genai
+        from google.genai import types
+        client = genai.Client(api_key=api_key)
+        contents = [types.Content(role="user" if m["role"] == "user" else "model",
+                                  parts=[types.Part(text=m["content"])]) for m in messages]
+        resp = client.models.generate_content(model=model, contents=contents,
+                                              config=types.GenerateContentConfig(system_instruction=system, temperature=0.6))
+        return resp.text or ""
+    import anthropic
+    client = anthropic.Anthropic(api_key=api_key)
+    resp = client.messages.create(model=model, max_tokens=1500, system=system, messages=messages)
+    return "".join(b.text for b in resp.content if b.type == "text")
+
+
+def review_trade(api_key: str, model: str, provider: str, trade: dict) -> dict:
+    try:
+        snap = snapshot(get_data(trade["ticker"], trade["interval"]))
+    except Exception:
+        snap = None
+    return _safe(api_key, model, AGENTS["mentor"]["system"], {"trade": trade, "market_now": snap}, 0.3,
+                 provider=provider)
+
+
+def quick_screen(ticker: str, interval: str) -> dict:
+    """Pre-scan algoritmico, senza IA e senza costi: cerca solo setup interessanti."""
+    d = add_indicators(get_data(ticker, interval))
+    last, prev = d.iloc[-1], d.iloc[-4]
+    flags = []
+    if last["RSI"] >= 70:
+        flags.append("RSI ipercomprato")
+    elif last["RSI"] <= 30:
+        flags.append("RSI ipervenduto")
+    up_now, up_prev = last["EMA20"] > last["EMA50"], prev["EMA20"] > prev["EMA50"]
+    if up_now != up_prev:
+        flags.append("Incrocio EMA20/50 " + ("rialzista" if up_now else "ribassista"))
+    hi, lo = d["High"].iloc[-51:-1].max(), d["Low"].iloc[-51:-1].min()
+    if last["Close"] > hi:
+        flags.append("Breakout rialzista")
+    elif last["Close"] < lo:
+        flags.append("Breakout ribassista")
+    if last["VOL_AVG"] and last["Volume"] > 1.8 * last["VOL_AVG"]:
+        flags.append("Volume anomalo")
+    return {"ticker": ticker, "price": round(float(last["Close"]), 5), "rsi": round(float(last["RSI"]), 1), "flags": flags}
+
+
+def save_personal(t: dict, analysis: dict, status: str):
+    """status: OPEN | WIN | LOSS"""
+    r = t["rr"] if status == "WIN" else (-1.0 if status == "LOSS" else None)
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    score = analysis.get("score")
+    with _db() as con:
+        con.execute(
+            "INSERT INTO trades (ts,ticker,interval,direction,entry,stop,tp,rr,size,risk_amount,confidence,rationale,"
+            "agent_biases,status,exit_price,r_multiple,pnl,closed_ts,source,analysis) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (now, t["ticker"], t["interval"], t["direction"], t["entry"], t["stop"], t["tp"], t["rr"], None,
+             t["risk_amount"], _num(score, 0) * 10, t.get("notes", ""), "{}", status,
+             (t["tp"] if status == "WIN" else t["stop"] if status == "LOSS" else None), r,
+             (r * t["risk_amount"]) if r is not None else None, now if r is not None else None,
+             "PERSONAL", json.dumps(analysis, ensure_ascii=False)))
+
+
 def _parse_json(text: str) -> dict:
     text = (text or "").strip()
     try:
@@ -159,27 +257,39 @@ def _parse_json(text: str) -> dict:
     return {"error": "Risposta non in JSON", "raw": text[:500]}
 
 
-def call_agent(api_key: str, model: str, system: str, payload: dict, temperature: float = 0.3) -> dict:
+def call_agent(api_key: str, model: str, system: str, payload: dict, temperature: float = 0.3,
+               provider: str = "gemini") -> dict:
+    content = json.dumps(payload, default=str, ensure_ascii=False)
+    if provider == "gemini":
+        from google import genai
+        from google.genai import types
+        client = genai.Client(api_key=api_key)
+        resp = client.models.generate_content(
+            model=model, contents=content,
+            config=types.GenerateContentConfig(system_instruction=system, temperature=temperature,
+                                               response_mime_type="application/json"))
+        return _parse_json(resp.text)
     import anthropic
     client = anthropic.Anthropic(api_key=api_key)
-    resp = client.messages.create(
-        model=model,
-        max_tokens=1500,
-        system=system,
-        messages=[{"role": "user", "content": json.dumps(payload, default=str, ensure_ascii=False)}],
-    )
-    text = "".join(b.text for b in resp.content if b.type == "text")
-    return _parse_json(text)
+    resp = client.messages.create(model=model, max_tokens=1500, system=system,
+                                  messages=[{"role": "user", "content": content}])
+    return _parse_json("".join(b.text for b in resp.content if b.type == "text"))
 
 
 def _safe(*args, **kwargs) -> dict:
-    try:
-        return call_agent(*args, **kwargs)
-    except Exception as e:
-        return {"error": str(e)}
+    """Riprova fino a 3 volte (utile con i limiti del piano gratuito, errore 429)."""
+    last = ""
+    for attempt in range(3):
+        try:
+            return call_agent(*args, **kwargs)
+        except Exception as e:
+            last = str(e)
+            if attempt < 2:
+                time.sleep(5 * (attempt + 1))
+    return {"error": last}
 
 
-def run_pipeline(api_key: str, model_fast: str, model_smart: str, ticker: str, interval: str, on_step=None) -> dict:
+def run_pipeline(api_key: str, model_fast: str, model_smart: str, ticker: str, interval: str, on_step=None, provider: str = "gemini") -> dict:
     step = on_step or (lambda m: None)
 
     step("📥 Scarico dati di mercato e news…")
@@ -200,23 +310,23 @@ def run_pipeline(api_key: str, model_fast: str, model_smart: str, ticker: str, i
         "sentiment": {"ticker": ticker, "news": news, "price_change_pct_20_candles": snap["change_pct_20_candles"]},
     }
     with ThreadPoolExecutor(max_workers=3) as ex:
-        futs = {k: ex.submit(_safe, api_key, model_fast, AGENTS[k]["system"], p) for k, p in payloads.items()}
+        futs = {k: ex.submit(_safe, api_key, model_fast, AGENTS[k]["system"], p, provider=provider) for k, p in payloads.items()}
         analysts = {k: f.result() for k, f in futs.items()}
     if all("error" in a for a in analysts.values()):
         raise RuntimeError(next(iter(analysts.values()))["error"])
 
     step("😈 L'Avvocato del Diavolo sfida il consenso…")
-    devil = _safe(api_key, model_smart, AGENTS["devil"]["system"], {"ticker": ticker, "analyses": analysts}, 0.5)
+    devil = _safe(api_key, model_smart, AGENTS["devil"]["system"], {"ticker": ticker, "analyses": analysts}, 0.5, provider=provider)
 
     step("🛡️ Il Risk Manager valuta il rischio…")
     risk = _safe(api_key, model_smart, AGENTS["risk"]["system"], {
         "ticker": ticker, "price": snap["last_close"], "atr14": snap["atr14"],
-        "analyses": analysts, "devil": devil}, 0.2)
+        "analyses": analysts, "devil": devil}, 0.2, provider=provider)
 
     step("🎯 L'Head Trader decide…")
     head = _safe(api_key, model_smart, AGENTS["head"]["system"], {
         "ticker": ticker, "interval": interval, "price": snap["last_close"],
-        "analyses": analysts, "devil": devil, "risk": risk}, 0.2)
+        "analyses": analysts, "devil": devil, "risk": risk}, 0.2, provider=provider)
 
     return {
         "ticker": ticker, "interval": interval, "df": df, "snapshot": snap,
@@ -275,7 +385,12 @@ def _db():
         id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, ticker TEXT, interval TEXT, direction TEXT,
         entry REAL, stop REAL, tp REAL, rr REAL, size REAL, risk_amount REAL, confidence REAL,
         rationale TEXT, agent_biases TEXT, status TEXT DEFAULT 'OPEN', exit_price REAL,
-        r_multiple REAL, pnl REAL, closed_ts TEXT)""")
+        r_multiple REAL, pnl REAL, closed_ts TEXT,
+        source TEXT DEFAULT 'AI', analysis TEXT)""")
+    cols = {r[1] for r in con.execute("PRAGMA table_info(trades)")}
+    for name, ddl in (("source", "TEXT DEFAULT 'AI'"), ("analysis", "TEXT")):
+        if name not in cols:
+            con.execute(f"ALTER TABLE trades ADD COLUMN {name} {ddl}")
     return con
 
 
@@ -347,7 +462,7 @@ def agent_scorecard(df: pd.DataFrame) -> pd.DataFrame:
             b = (json.loads(t["agent_biases"] or "{}").get(key) or "").lower()
             (agree if b == t["direction"].lower() else other).append(t["status"] == "WIN")
         rows.append({
-            "Agente": AGENTS[key]["name"],
+            "Agente": f'{AGENTS[key]["icon"]} {AGENTS[key]["name"]} · {AGENTS[key]["role"]}',
             "Trade concordi": len(agree),
             "Winrate se concorde %": round(sum(agree) / len(agree) * 100, 1) if agree else None,
             "Trade discordi/neutri": len(other),
