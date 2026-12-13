@@ -1,6 +1,3 @@
-
-Core
- · PY
 """Motore del desk: dati, indicatori, agenti IA, piano di trade e journal."""
 import json
 import re
@@ -8,24 +5,24 @@ import sqlite3
 import time
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
- 
+
 import numpy as np
 import pandas as pd
 import yfinance as yf
- 
+
 DB_PATH = "journal.db"
- 
+
 PERIOD_BY_INTERVAL = {"5m": "5d", "15m": "30d", "30m": "30d", "1h": "90d", "1d": "1y", "1wk": "5y"}
 HTF = {"5m": "1h", "15m": "1h", "30m": "1d", "1h": "1d", "1d": "1wk"}
- 
- 
+
+
 # ----------------------------------------------------------------- DATI
 def _flatten(df: pd.DataFrame) -> pd.DataFrame:
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     return df
- 
- 
+
+
 def get_data(ticker: str, interval: str) -> pd.DataFrame:
     df = yf.download(ticker, period=PERIOD_BY_INTERVAL[interval], interval=interval,
                      auto_adjust=True, progress=False)
@@ -33,8 +30,8 @@ def get_data(ticker: str, interval: str) -> pd.DataFrame:
         raise ValueError(f"Nessun dato per {ticker} ({interval}). Controlla il simbolo (es. BTC-USD, EURUSD=X, AAPL).")
     df = _flatten(df)[["Open", "High", "Low", "Close", "Volume"]].dropna()
     return df
- 
- 
+
+
 def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
     d = df.copy()
     c = d["Close"]
@@ -54,8 +51,8 @@ def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
     d["BB_UP"], d["BB_LOW"] = sma + 2 * sd, sma - 2 * sd
     d["VOL_AVG"] = d["Volume"].rolling(20).mean()
     return d
- 
- 
+
+
 def snapshot(df: pd.DataFrame, n: int = 10) -> dict:
     d = add_indicators(df)
     last = d.iloc[-1]
@@ -77,8 +74,8 @@ def snapshot(df: pd.DataFrame, n: int = 10) -> dict:
             for i, r in d.tail(n).iterrows()
         ],
     }
- 
- 
+
+
 def get_news(ticker: str, limit: int = 8) -> list:
     try:
         items = yf.Ticker(ticker).news or []
@@ -92,8 +89,8 @@ def get_news(ticker: str, limit: int = 8) -> list:
             out.append({"title": title, "summary": (c.get("summary") or "")[:300],
                         "published": str(c.get("pubDate") or it.get("providerPublishTime") or "")})
     return out
- 
- 
+
+
 # ----------------------------------------------------------------- AGENTI
 COMMON = (
     "Fai parte di un desk di trading composto da più agenti. Rispondi SOLO con un oggetto JSON valido, "
@@ -101,7 +98,7 @@ COMMON = (
     "Se il segnale è debole o contraddittorio scegli 'neutral' e una confidenza bassa. "
     "Scrivi in italiano, in modo sintetico."
 )
- 
+
 AGENTS = {
     "technical": {
         "name": "Analista Tecnico", "icon": "📊",
@@ -147,8 +144,8 @@ AGENTS = {
                   '"what_would_change_my_mind":"..."}',
     },
 }
- 
- 
+
+
 for _k, (_n, _r, _i) in {
     "technical": ("Orione", "Analista Tecnico", "🔭"),
     "higher_tf": ("Atlante", "Stratega Multi-Timeframe", "🧭"),
@@ -159,7 +156,7 @@ for _k, (_n, _r, _i) in {
 }.items():
     AGENTS[_k].update(name=_n, role=_r)
     AGENTS[_k]["icon"] = _i
- 
+
 AGENTS["mentor"] = {
     "name": "Mentore", "role": "Revisore dei tuoi trade", "icon": "🧑‍🏫",
     "system": COMMON + " Ruolo: coach onesto. Valuti un trade personale dell'utente confrontandolo con i dati di "
@@ -180,8 +177,8 @@ AGENTS["journal"] = {
               "per migliorare il winrate. Sii onesto: se i trade sono pochi, dillo. Rispondi in italiano, "
               "in markdown breve.",
 }
- 
- 
+
+
 def call_chat(api_key: str, model: str, system: str, messages: list, provider: str = "gemini") -> str:
     if provider == "gemini":
         from google import genai
@@ -196,8 +193,8 @@ def call_chat(api_key: str, model: str, system: str, messages: list, provider: s
     client = anthropic.Anthropic(api_key=api_key)
     resp = client.messages.create(model=model, max_tokens=1500, system=system, messages=messages)
     return "".join(b.text for b in resp.content if b.type == "text")
- 
- 
+
+
 def review_trade(api_key: str, model: str, provider: str, trade: dict) -> dict:
     try:
         snap = snapshot(get_data(trade["ticker"], trade["interval"]))
@@ -205,8 +202,8 @@ def review_trade(api_key: str, model: str, provider: str, trade: dict) -> dict:
         snap = None
     return _safe(api_key, model, AGENTS["mentor"]["system"], {"trade": trade, "market_now": snap}, 0.3,
                  provider=provider)
- 
- 
+
+
 def quick_screen(ticker: str, interval: str) -> dict:
     """Pre-scan algoritmico, senza IA e senza costi: cerca solo setup interessanti."""
     d = add_indicators(get_data(ticker, interval))
@@ -227,8 +224,8 @@ def quick_screen(ticker: str, interval: str) -> dict:
     if last["VOL_AVG"] and last["Volume"] > 1.8 * last["VOL_AVG"]:
         flags.append("Volume anomalo")
     return {"ticker": ticker, "price": round(float(last["Close"]), 5), "rsi": round(float(last["RSI"]), 1), "flags": flags}
- 
- 
+
+
 def save_personal(t: dict, analysis: dict, status: str):
     """status: OPEN | WIN | LOSS"""
     r = t["rr"] if status == "WIN" else (-1.0 if status == "LOSS" else None)
@@ -244,8 +241,8 @@ def save_personal(t: dict, analysis: dict, status: str):
              (t["tp"] if status == "WIN" else t["stop"] if status == "LOSS" else None), r,
              (r * t["risk_amount"]) if r is not None else None, now if r is not None else None,
              "PERSONAL", json.dumps(analysis, ensure_ascii=False)))
- 
- 
+
+
 def _parse_json(text: str) -> dict:
     text = (text or "").strip()
     try:
@@ -258,8 +255,8 @@ def _parse_json(text: str) -> dict:
             except Exception:
                 pass
     return {"error": "Risposta non in JSON", "raw": text[:500]}
- 
- 
+
+
 def call_agent(api_key: str, model: str, system: str, payload: dict, temperature: float = 0.3,
                provider: str = "gemini") -> dict:
     content = json.dumps(payload, default=str, ensure_ascii=False)
@@ -277,8 +274,8 @@ def call_agent(api_key: str, model: str, system: str, payload: dict, temperature
     resp = client.messages.create(model=model, max_tokens=1500, system=system,
                                   messages=[{"role": "user", "content": content}])
     return _parse_json("".join(b.text for b in resp.content if b.type == "text"))
- 
- 
+
+
 def _safe(*args, **kwargs) -> dict:
     """Riprova fino a 3 volte (utile con i limiti del piano gratuito, errore 429)."""
     last = ""
@@ -290,11 +287,11 @@ def _safe(*args, **kwargs) -> dict:
             if attempt < 2:
                 time.sleep(5 * (attempt + 1))
     return {"error": last}
- 
- 
+
+
 def run_pipeline(api_key: str, model_fast: str, model_smart: str, ticker: str, interval: str, on_step=None, provider: str = "gemini") -> dict:
     step = on_step or (lambda m: None)
- 
+
     step("📥 Scarico dati di mercato e news…")
     df = get_data(ticker, interval)
     snap = snapshot(df)
@@ -304,7 +301,7 @@ def run_pipeline(api_key: str, model_fast: str, model_smart: str, ticker: str, i
     except Exception:
         htf_snap = None
     news = get_news(ticker)
- 
+
     step("🔎 Analisti al lavoro in parallelo (tecnico, multi-timeframe, sentiment)…")
     payloads = {
         "technical": {"ticker": ticker, "interval": interval, "snapshot": snap},
@@ -317,35 +314,35 @@ def run_pipeline(api_key: str, model_fast: str, model_smart: str, ticker: str, i
         analysts = {k: f.result() for k, f in futs.items()}
     if all("error" in a for a in analysts.values()):
         raise RuntimeError(next(iter(analysts.values()))["error"])
- 
+
     step("😈 L'Avvocato del Diavolo sfida il consenso…")
     devil = _safe(api_key, model_smart, AGENTS["devil"]["system"], {"ticker": ticker, "analyses": analysts}, 0.5, provider=provider)
- 
+
     step("🛡️ Il Risk Manager valuta il rischio…")
     risk = _safe(api_key, model_smart, AGENTS["risk"]["system"], {
         "ticker": ticker, "price": snap["last_close"], "atr14": snap["atr14"],
         "analyses": analysts, "devil": devil}, 0.2, provider=provider)
- 
+
     step("🎯 L'Head Trader decide…")
     head = _safe(api_key, model_smart, AGENTS["head"]["system"], {
         "ticker": ticker, "interval": interval, "price": snap["last_close"],
         "analyses": analysts, "devil": devil, "risk": risk}, 0.2, provider=provider)
- 
+
     return {
         "ticker": ticker, "interval": interval, "df": df, "snapshot": snap,
         "agents": {**analysts, "devil": devil, "risk": risk, "head": head},
         "ts": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
- 
- 
+
+
 # ----------------------------------------------------------------- PIANO DI TRADE
 def _num(x, default):
     try:
         return float(x)
     except Exception:
         return default
- 
- 
+
+
 def build_plan(result: dict, capital: float, risk_pct: float, min_conf: int, min_rr: float) -> dict:
     """Livelli e size sono calcolati in Python (deterministico), non dall'LLM."""
     a = result["agents"]
@@ -354,14 +351,14 @@ def build_plan(result: dict, capital: float, risk_pct: float, min_conf: int, min
     conf = _num(head.get("confidence"), 0)
     # l'avvocato del diavolo riduce la confidenza
     conf = max(0, conf + min(0, _num(a["devil"].get("confidence_adjustment"), 0)))
- 
+
     if decision not in ("LONG", "SHORT"):
         return {"trade": False, "reason": "L'Head Trader non vede un setup valido."}
     if risk.get("approve") is not True:
         return {"trade": False, "reason": f"Veto del Risk Manager: {risk.get('notes', 'n/d')}"}
     if conf < min_conf:
         return {"trade": False, "reason": f"Confidenza {conf:.0f}% sotto la soglia minima ({min_conf}%)."}
- 
+
     price, atr = result["snapshot"]["last_close"], result["snapshot"]["atr14"]
     if not price or not atr:
         return {"trade": False, "reason": "ATR non disponibile."}
@@ -369,7 +366,7 @@ def build_plan(result: dict, capital: float, risk_pct: float, min_conf: int, min
     rr = min(4.0, max(0.5, _num(risk.get("rr_target"), 2.0)))
     if rr < min_rr:
         return {"trade": False, "reason": f"R:R {rr:.1f} sotto il minimo ({min_rr})."}
- 
+
     dist = atr * mult
     sign = 1 if decision == "LONG" else -1
     risk_amount = capital * risk_pct / 100
@@ -379,8 +376,8 @@ def build_plan(result: dict, capital: float, risk_pct: float, min_conf: int, min
         "rr": rr, "size": risk_amount / dist, "risk_amount": risk_amount,
         "confidence": conf, "rationale": head.get("rationale", ""),
     }
- 
- 
+
+
 # ----------------------------------------------------------------- JOURNAL
 def _db():
     con = sqlite3.connect(DB_PATH)
@@ -395,8 +392,8 @@ def _db():
         if name not in cols:
             con.execute(f"ALTER TABLE trades ADD COLUMN {name} {ddl}")
     return con
- 
- 
+
+
 def save_trade(result: dict, plan: dict):
     biases = {k: result["agents"][k].get("bias") for k in ("technical", "higher_tf", "sentiment")}
     with _db() as con:
@@ -406,13 +403,13 @@ def save_trade(result: dict, plan: dict):
             (result["ts"], result["ticker"], result["interval"], plan["direction"], plan["entry"], plan["stop"],
              plan["tp"], plan["rr"], plan["size"], plan["risk_amount"], plan["confidence"], plan["rationale"],
              json.dumps(biases)))
- 
- 
+
+
 def load_trades() -> pd.DataFrame:
     with _db() as con:
         return pd.read_sql_query("SELECT * FROM trades ORDER BY id DESC", con)
- 
- 
+
+
 def update_open_trades() -> int:
     """Controlla le candele successive all'ingresso: vince chi tocca prima TP o SL (stesso candle = SL)."""
     closed = 0
@@ -443,8 +440,8 @@ def update_open_trades() -> int:
         except Exception:
             continue
     return closed
- 
- 
+
+
 def stats(df: pd.DataFrame) -> dict:
     done = df[df["status"].isin(["WIN", "LOSS"])]
     if done.empty:
@@ -453,8 +450,8 @@ def stats(df: pd.DataFrame) -> dict:
     gp, gl = wins["pnl"].sum(), -losses["pnl"].sum()
     return {"n": len(done), "winrate": len(wins) / len(done) * 100, "avg_r": done["r_multiple"].mean(),
             "pnl": done["pnl"].sum(), "profit_factor": (gp / gl) if gl > 0 else float("inf")}
- 
- 
+
+
 def agent_scorecard(df: pd.DataFrame) -> pd.DataFrame:
     """Per ogni analista: winrate dei trade in cui era d'accordo con la direzione vs. no."""
     done = df[df["status"].isin(["WIN", "LOSS"])]
@@ -472,8 +469,8 @@ def agent_scorecard(df: pd.DataFrame) -> pd.DataFrame:
             "Winrate se discorde %": round(sum(other) / len(other) * 100, 1) if other else None,
         })
     return pd.DataFrame(rows)
- 
- 
+
+
 # ----------------------------------------------------------------- MERCATO LIVE & SIMULATORE
 def pulse(symbols: list) -> list:
     """Prezzo, variazione ~24h e mini-grafico per una lista di simboli."""
@@ -487,8 +484,8 @@ def pulse(symbols: list) -> list:
         except Exception:
             continue
     return out
- 
- 
+
+
 def monte_carlo(winrate: float, rr: float, risk_pct: float, n_trades: int = 100, n_paths: int = 300, seed: int = 7):
     """Simula n_paths sequenze di trade con winrate e R:R dati; rischio % composto sul capitale."""
     rng = np.random.default_rng(seed)
@@ -499,4 +496,3 @@ def monte_carlo(winrate: float, rr: float, risk_pct: float, n_trades: int = 100,
     dd = ((peak - eq) / peak).max(axis=1)
     return eq, {"median_final": float(np.median(eq[:, -1])), "p_loss": float((eq[:, -1] < 1).mean()),
                 "median_dd": float(np.median(dd)), "p_dd20": float((dd > 0.2).mean())}
- 
